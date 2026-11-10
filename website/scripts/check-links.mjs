@@ -5,6 +5,7 @@ const pages = ['index.html', 'download/index.html', 'changelog/index.html', 'lic
 const broken = []
 for (const page of pages) {
   const html = readFileSync(resolve('dist', page), 'utf8')
+  if (html.includes('\0')) broken.push(`${page}: NUL byte in HTML`)
   for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     const url = match[1]
     if (!url.startsWith('/') || url.startsWith('//')) continue

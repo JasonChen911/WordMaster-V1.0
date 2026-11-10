@@ -9,7 +9,8 @@ try {
   for (const path of ['/', '/download/', '/changelog/']) {
     const file = resolve(root, 'dist', path.slice(1), 'index.html')
     const template = await readFile(file, 'utf8')
-    const body = await render(path)
+    // React's streaming output can contain padding NULs on this Windows runtime.
+    const body = (await render(path)).replace(/\0/g, '')
     if (!body.includes('WordMaster') || !body.includes('<main')) throw new Error(`Incomplete HTML for ${path}`)
     await writeFile(file, template.replace('<div id="root"></div>', `<div id="root">${body}</div>`))
     console.log(`Prerendered ${path}: ${body.length} characters`)
