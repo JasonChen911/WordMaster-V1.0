@@ -11,7 +11,7 @@ const nav = [
 ]
 
 export default function Chrome({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState(document.documentElement.dataset.theme === 'dark')
+  const [dark, setDark] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const location = useLocation()
@@ -20,6 +20,7 @@ export default function Chrome({ children }: { children: ReactNode }) {
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 28 })
 
   useEffect(() => setMenuOpen(false), [location.pathname, location.hash])
+  useEffect(() => setDark(document.documentElement.dataset.theme === 'dark'), [])
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 18)
     update()

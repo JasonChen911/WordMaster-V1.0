@@ -1,3 +1,6 @@
 node_modules/
 dist/
 .env.local
+.npm-cache/
+.tmp-audit/
+preview-390.png

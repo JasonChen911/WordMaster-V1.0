@@ -1,10 +1,10 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useLocation, Routes, Route } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import Chrome from './components/Chrome'
-import Home from './pages/Home'
-import DownloadPage from './pages/DownloadPage'
-import ChangelogPage from './pages/ChangelogPage'
+const Home = lazy(() => import('./pages/Home'))
+const DownloadPage = lazy(() => import('./pages/DownloadPage'))
+const ChangelogPage = lazy(() => import('./pages/ChangelogPage'))
 
 export default function App() {
   const location = useLocation()
@@ -36,12 +36,12 @@ export default function App() {
         animate={{ opacity: 1, y: 0 }}
         exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
         transition={{ duration: 0.28, ease: [0.22, 0.61, 0.36, 1] }}>
-        <Routes location={location}>
+        <Suspense fallback={<div className="route-loading" role="status">页面加载中…</div>}><Routes location={location}>
           <Route path="/" element={<Home />} />
           <Route path="/download/" element={<DownloadPage />} />
           <Route path="/changelog/" element={<ChangelogPage />} />
           <Route path="*" element={<Home />} />
-        </Routes>
+        </Routes></Suspense>
       </motion.main>
     </AnimatePresence>
   </Chrome>

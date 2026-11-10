@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/prepare.mjs && vite --host 127.0.0.1",
-    "build": "node scripts/prepare.mjs && tsc --noEmit && vite build && node scripts/finish-build.mjs",
+    "build": "node scripts/prepare.mjs && tsc --noEmit && vite build && node scripts/prerender.mjs && node scripts/finish-build.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "check:links": "node scripts/check-links.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.294.0",

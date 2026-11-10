@@ -11,8 +11,9 @@
   --surface-blue: #e9f3f8;
   --ink: #19252d;
   --ink-soft: #344750;
-  --muted: #667883;
-  --muted-faint: #8da0a9;
+  --text-muted: #52636c;
+  --muted: var(--text-muted);
+  --muted-faint: var(--text-muted);
   --line: #dae4e8;
   --blue: #4c93d6;
   --blue-dark: #246db2;
@@ -39,8 +40,9 @@ html[data-theme="dark"] {
   --surface-blue: #1c303c;
   --ink: #eff6f8;
   --ink-soft: #cedde3;
-  --muted: #9aadb6;
-  --muted-faint: #738994;
+  --text-muted: #a8b6bd;
+  --muted: var(--text-muted);
+  --muted-faint: var(--text-muted);
   --line: #324249;
   --blue: #8ac5f6;
   --blue-dark: #a8d9ff;
@@ -299,4 +301,75 @@ html[data-theme="dark"] .about-section::before { background-image: url('/images/
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Readable supporting text and consistent screenshot controls. */
+.hero-proof, .hero-kicker, .editorial-line, .window-bar, .hero-float span,
+.demo-label, .feature-number, .chart-disclaimer, .download-card p,
+.download-card-action small, .release-note, .detail-panel p, .linux-download p,
+.integrity-section p, .bottom-link-card p, .license-footnote,
+.footer-brand p, .footer-brand small, .footer-grid > div:not(:first-child) a,
+.reading-preview > p, .release-meta p, .mobile-nav span {
+  font-size: max(13px, .8125rem);
+}
+.feature-body p, .memory-mini, .practice-demo button, .practice-demo small,
+.demo-window-top, .demo-prompts button, .demo-input, .reading-preview-bar,
+.chart-legend, .memory-controls p, .memory-controls label, .range-ends,
+.grade-row span, .memory-controls small, .stack-head span,
+.stack-panel > div:not(:first-child), .release-badge, .detail-panel code,
+.verify-commands code, .footer-grid strong, .unavailable-mark { font-size: 13px; }
+.muted-link { opacity: 1; }
+.route-loading { min-height: 50vh; padding: 160px 24px; text-align: center; color: var(--text-muted); }
+.screenshot-open { display: block; width: 100%; padding: 0; margin: 0; background: transparent; text-align: inherit; cursor: zoom-in; }
+.screenshot-open img { display: block; width: 100%; }
+.screenshot-lightbox { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 54px 20px 20px; background: rgba(7, 14, 20, .91); cursor: zoom-out; }
+.screenshot-lightbox img { display: block; width: auto; max-width: 95vw; max-height: 88vh; height: auto; object-fit: contain; cursor: default; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.screenshot-close { position: fixed; top: 16px; right: 18px; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #fff; color: #19252d; cursor: pointer; }
+.reading-preview .screenshot-open { overflow: hidden; }
+.reading-preview .screenshot-open:hover img { transform: scale(1.025); }
+.reading-preview .screenshot-open img { height: auto; transition: transform .35s ease; }
+.download-table-scroll { overflow-x: auto; margin-top: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.download-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.download-table th, .download-table td { padding: 17px 18px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.download-table tbody tr:last-child th, .download-table tbody tr:last-child td { border-bottom: 0; }
+.download-table thead { background: var(--surface-soft); color: var(--ink-soft); }
+.download-table tbody th { color: var(--ink); font-weight: 650; min-width: 205px; }
+.download-table tbody th a:hover { color: var(--blue-dark); }
+.download-table small { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.download-table td code { font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; user-select: all; }
+.verify-commands { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 22px 0; }
+.verify-commands > div { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
+.verify-commands h3 { margin: 0 0 12px; font-size: 16px; }
+.verify-commands code { display: block; overflow-wrap: anywhere; margin: 6px 0; color: var(--ink-soft); font-size: 12px; line-height: 1.6; }
+.privacy-section { padding-bottom: 80px; }
+.privacy-panel { padding: 30px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface-blue); }
+.privacy-panel > div { display: flex; align-items: center; gap: 12px; }
+.privacy-panel svg { flex: none; color: var(--blue-dark); }
+.privacy-panel h2 { margin: 0; font-size: 27px; letter-spacing: -.04em; }
+.privacy-panel p { max-width: 920px; color: var(--text-muted); font-size: 14px; line-height: 1.85; }
+.privacy-panel a { display: inline-flex; align-items: center; gap: 4px; color: var(--blue-dark); font-weight: 650; }
+
+@media (max-width: 760px) {
+  .hero-proof, .hero-kicker, .editorial-line, .window-bar, .hero-float span,
+  .demo-label, .feature-number, .chart-disclaimer, .download-card p,
+  .download-card-action small, .release-note, .detail-panel p, .linux-download p,
+  .integrity-section p, .bottom-link-card p, .license-footnote,
+  .footer-brand p, .footer-brand small, .footer-grid > div:not(:first-child) a,
+  .reading-preview > p, .release-meta p, .mobile-nav span { font-size: 12px; }
+  .feature-body p, .memory-mini, .practice-demo button, .practice-demo small,
+  .demo-window-top, .demo-prompts button, .demo-input, .reading-preview-bar,
+  .chart-legend, .memory-controls p, .memory-controls label, .range-ends,
+  .grade-row span, .memory-controls small, .stack-head span,
+  .stack-panel > div:not(:first-child), .release-badge, .detail-panel code,
+  .verify-commands code, .footer-grid strong, .unavailable-mark { font-size: 12px; }
+  .hero-proof { flex-wrap: wrap; line-height: 1.5; }
+  .hero-stage { display: grid; gap: 18px; padding-bottom: 0; }
+  .hero-float { position: relative; inset: auto; width: 100%; border-radius: 14px; transform: none !important; opacity: 1 !important; }
+  .hero-float img { height: auto; max-height: none; aspect-ratio: 1075 / 866; object-fit: cover; }
+  .hero-float span { padding: 10px 14px; }
+  .screenshot-lightbox { display: block; padding: 68px 0 20px; }
+  .screenshot-lightbox img { width: 900px; max-width: none; max-height: none; height: auto; margin: 0 12px; }
+  .download-table { min-width: 740px; }
+  .verify-commands { grid-template-columns: 1fr; }
+  .privacy-panel { padding: 23px; }
 }

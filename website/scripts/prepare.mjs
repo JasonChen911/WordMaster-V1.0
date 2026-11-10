@@ -10,7 +10,13 @@ if (!match) throw new Error('Could not read product version from version_info.tx
 const installer = process.env.WORDMASTER_INSTALLER || resolve(project, 'release/WordMaster_Setup.exe')
 const externalUrl = process.env.WORDMASTER_EXTERNAL_DOWNLOAD_URL || ''
 const externalArchive = process.env.WORDMASTER_EXTERNAL_ARCHIVE || ''
+const metadataPath = resolve(root, 'src/release.generated.json')
+const previous = JSON.parse(await readFile(metadataPath, 'utf8').catch(() => '{}'))
 if (externalUrl && !externalArchive) throw new Error('WORDMASTER_EXTERNAL_ARCHIVE is required for external downloads')
+if (!externalUrl && !process.env.WORDMASTER_INSTALLER && previous.externalUrl && previous.version === match[1]) {
+  console.log(`Reusing verified external release metadata: ${previous.installerFile}`)
+  process.exit(0)
+}
 const releaseFile = externalUrl ? externalArchive : installer
 const bytes = await readFile(releaseFile).catch(error => {
   if (error.code === 'ENOENT') return null
