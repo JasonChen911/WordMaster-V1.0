@@ -22,7 +22,7 @@ DATABASE_PATH = DATA_DIR / "wordmaster.db"
 # Ship a clean, pre-initialized database for fast first launch. It is copied to
 # AppData only when the user has no database yet; existing user data is never
 # overwritten.
-if (getattr(sys, "frozen", False) or data_dir_override) and not DATABASE_PATH.exists():
+if (getattr(sys, "frozen", False) or data_dir_override) and not DATABASE_PATH.exists() and os.getenv("WORDMASTER_SKIP_SEED") != "1":
     bundle_root = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
     bundled_seed = bundle_root / "server" / "wordmaster_seed.db"
     if bundled_seed.exists():

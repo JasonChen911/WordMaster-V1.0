@@ -18,7 +18,7 @@ from datetime import date
 from sqlalchemy import func as sa_func
 from sqlalchemy.orm import Session
 
-from core import _get_active_book_id, _get_progress_stats_sql, _get_setting, _set_setting
+from core import _get_active_book_id, _get_progress_stats_sql, _get_setting, _set_setting, count_study_candidates, get_skip_cross_book
 from models import LearningEvent, DailyStats
 
 DEFAULT_DAILY_GOAL = 20
@@ -92,6 +92,8 @@ def compute_study_summary(db: Session, bid: int | None = None) -> dict:
 
     review_due = int(stats.get("review_due", 0) or 0)
     new_available = int(stats.get("new", 0) or 0)
+    if bid and get_skip_cross_book(db):
+        review_due, new_available = count_study_candidates(db, bid)
 
     total_tasks = min(daily_goal, review_due + new_available)
     review_tasks = min(review_due, daily_goal)

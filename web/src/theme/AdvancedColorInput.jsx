@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { useState, useEffect, useId } from 'react'
+import Drawer from '../components/Drawer'
 import { hexToRgb, normalizeHex } from './themeUtils'
 
 /**
@@ -9,7 +9,7 @@ import { hexToRgb, normalizeHex } from './themeUtils'
  * want exact values. Invalid input shows a friendly hint and never crashes.
  */
 export default function AdvancedColorInput({ value, onChange }) {
-  const [open, setOpen] = useState(false)
+  const fieldId = useId()
   const [hexDraft, setHexDraft] = useState(value)
   const [error, setError] = useState(null)
 
@@ -44,30 +44,13 @@ export default function AdvancedColorInput({ value, onChange }) {
   }
 
   return (
-    <div style={{
-      borderRadius: 'var(--radius-md)', border: '1px solid var(--border)',
-      backgroundColor: 'var(--surface)', overflow: 'hidden',
-    }}>
-      <button
-        onClick={() => setOpen((o) => !o)}
-        style={{
-          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '0.7rem 0.9rem', background: 'none', border: 'none', cursor: 'pointer',
-        }}
-      >
-        <span className="text-[12px] font-semibold" style={{ color: 'var(--text-primary)' }}>高级设置</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span className="text-[11px] font-mono" style={{ color: 'var(--text-tertiary)' }}>{value.toUpperCase()}</span>
-          {open ? <ChevronUp size={15} style={{ color: 'var(--text-tertiary)' }} /> : <ChevronDown size={15} style={{ color: 'var(--text-tertiary)' }} />}
-        </span>
-      </button>
-
-      {open && (
-        <div style={{ padding: '0 0.9rem 0.9rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+    <Drawer title="高级设置" summary={<span className="font-mono">{value.toUpperCase()}</span>}>
+        <div className="grid gap-2 px-1">
           {/* HEX */}
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>HEX</label>
+            <label htmlFor={`${fieldId}-hex`} className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>HEX</label>
             <input
+              id={`${fieldId}-hex`}
               type="text"
               value={hexDraft}
               onChange={(e) => commitHex(e.target.value)}
@@ -85,8 +68,9 @@ export default function AdvancedColorInput({ value, onChange }) {
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
             {[['R', 'r'], ['G', 'g'], ['B', 'b']].map(([label, ch]) => (
               <div key={ch} style={{ flex: 1 }}>
-                <label className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>{label}</label>
+                <label htmlFor={`${fieldId}-${ch}`} className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>{label}</label>
                 <input
+                  id={`${fieldId}-${ch}`}
                   type="number" min={0} max={255} value={rgb[ch]}
                   onChange={(e) => commitRgbChannel(ch, e.target.value)}
                   style={{
@@ -104,7 +88,6 @@ export default function AdvancedColorInput({ value, onChange }) {
             <p className="text-[11px]" style={{ color: 'var(--danger)' }}>{error}</p>
           )}
         </div>
-      )}
-    </div>
+    </Drawer>
   )
 }

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Send, Sparkles, Settings, History, Plus, Trash2 } from 'lucide-react'
 import { cleanTutorReply } from '../tutorText'
 import Modal from '../components/Modal'
+import Drawer from '../components/Drawer'
+import './WorkspacePages.css'
 import emmaPortrait from '../assets/tutors/emma.webp'
 import alexPortrait from '../assets/tutors/alex.webp'
 import sophiaPortrait from '../assets/tutors/sophia.webp'
@@ -68,6 +70,7 @@ const TUTORS = {
 export default function AITutor() {
   const navigate = useNavigate()
   const [tutor, setTutor] = useState('emma')
+  const [visibleTutor, setVisibleTutor] = useState('emma')
   const [messages, setMessages] = useState([])
   const [conversations, setConversations] = useState([])
   const [conversationId, setConversationId] = useState(null)
@@ -80,7 +83,7 @@ export default function AITutor() {
   const [animatedMessageIndex, setAnimatedMessageIndex] = useState(null)
   const chatScrollRef = useRef(null)
 
-  const activeTutor = TUTORS[tutor]
+  const activeTutor = TUTORS[visibleTutor]
 
   useEffect(() => {
     const scroller = chatScrollRef.current
@@ -102,27 +105,28 @@ export default function AITutor() {
   useEffect(() => {
     let cancelled = false
     setHistoryLoading(true)
-    setMessages([])
-    setAnimatedMessageIndex(null)
-    setConversationId(null)
-    setConversations([])
-    setSaveError('')
     const load = async () => {
+      let items = []
+      let detail = null
+      let error = ''
       try {
         const list = await historyRequest(`?tutor=${tutor}`)
         if (cancelled) return
-        setConversations(list.items)
-        if (list.items.length) {
-          const detail = await historyRequest(`/${list.items[0].id}?tutor=${tutor}`)
-          if (cancelled) return
-          setConversationId(detail.id)
-          setMessages(detail.messages)
+        items = list.items
+        if (items.length) {
+          detail = await historyRequest(`/${items[0].id}?tutor=${tutor}`)
         }
-      } catch (e) {
-        if (!cancelled) setSaveError('无法读取已保存的对话，请稍后重试。')
-      } finally {
-        if (!cancelled) setHistoryLoading(false)
+      } catch {
+        error = '无法读取已保存的对话，请稍后重试。'
       }
+      if (cancelled) return
+      setVisibleTutor(tutor)
+      setConversations(items)
+      setConversationId(detail?.id ?? null)
+      setMessages(detail?.messages ?? [])
+      setAnimatedMessageIndex(null)
+      setSaveError(error)
+      setHistoryLoading(false)
     }
     load()
     return () => { cancelled = true }
@@ -245,7 +249,7 @@ export default function AITutor() {
   }
 
   return (
-    <div className="page animate-fade-in" style={{ maxWidth: 680 }}>
+    <div className="page workspace-page tutor-page">
       {/* ═══ Header ═══ */}
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -271,97 +275,45 @@ export default function AITutor() {
         </button>
       </div>
 
-      {/* ═══ Tutor Selector ═══ */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
-        {Object.entries(TUTORS).map(([key, t]) => {
-          const isActive = tutor === key
-          return (
-            <button
-              key={key}
-              onClick={() => { if (!loading && !historyLoading) setTutor(key) }}
-              disabled={loading || historyLoading}
-              style={{
-                flex: 1,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem',
-                padding: '0.75rem 0.5rem',
-                borderRadius: 'var(--radius-lg)',
-                backgroundColor: isActive ? 'var(--surface-secondary)' : 'transparent',
-                border: isActive
-                  ? `1.5px solid ${t.bg}`
-                  : '1.5px solid transparent',
-                cursor: 'pointer',
-                transition: 'all 0.25s cubic-bezier(0.22, 0.61, 0.36, 1)',
-                boxShadow: isActive
-                  ? `0 2px 12px color-mix(in srgb, ${t.bg} 18%, transparent)`
-                  : 'none',
-              }}
-              onMouseEnter={e => {
-                if (!isActive) {
-                  e.currentTarget.style.backgroundColor = 'var(--surface-secondary)'
-                  e.currentTarget.style.borderColor = 'var(--border)'
-                }
-              }}
-              onMouseLeave={e => {
-                if (!isActive) {
-                  e.currentTarget.style.backgroundColor = 'transparent'
-                  e.currentTarget.style.borderColor = 'transparent'
-                }
-              }}>
-              <TutorAvatar tutor={t} size={40} style={{
-                border: `2px solid ${isActive ? t.bg : 'transparent'}`,
-              }} />
-              <div>
-                <div className="text-[12px] font-bold tracking-tight"
-                  style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
-                  {t.name}
-                </div>
-                <div className="text-[10px] font-medium"
-                  style={{ color: isActive ? t.bg : 'var(--text-tertiary)' }}>
-                  {t.role}
-                </div>
-              </div>
-            </button>
-          )
-        })}
+      <div className="tutor-switcher" role="group" aria-label="选择导师"
+        style={{ '--tutor-index': Object.keys(TUTORS).indexOf(tutor) }}>
+        <span className="tutor-selection" aria-hidden="true" />
+        {Object.entries(TUTORS).map(([key, profile]) => (
+          <button key={key} type="button" aria-pressed={tutor === key} disabled={loading || historyLoading}
+            onClick={() => {
+              if (key === tutor) return
+              setHistoryLoading(true)
+              setInput('')
+              setTutor(key)
+            }}>
+            <TutorAvatar tutor={profile} size={30} />
+            <span><strong>{profile.name}</strong><small>{profile.role}</small></span>
+          </button>
+        ))}
       </div>
 
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-        <button type="button" onClick={() => setHistoryOpen(value => !value)}
-          disabled={loading || historyLoading}
-          className="flex items-center gap-1.5 text-xs font-medium"
-          style={{ color: 'var(--text-secondary)', cursor: 'pointer' }}>
-          <History size={15} /> 历史对话 ({conversations.length})
-        </button>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 mb-3">
+        <Drawer title="历史对话" icon={History} summary={`${conversations.length} 条`} open={historyOpen}
+          onToggle={() => setHistoryOpen(value => !value)} disabled={loading || historyLoading}>
+          <div className="grid gap-1 max-h-[180px] overflow-y-auto">
+            {conversations.length === 0 && <span className="text-xs p-2" style={{ color: 'var(--text-secondary)' }}>暂无历史对话</span>}
+            {conversations.map(item => <div key={item.id} className="flex items-center gap-1">
+              <button type="button" onClick={() => openConversation(item.id)} disabled={loading || historyLoading}
+                className="wm-drawer-option min-w-0 flex-1" aria-current={item.id === conversationId ? 'true' : undefined}
+                title={item.title}><span className="truncate">{item.title}</span></button>
+              <button type="button" onClick={() => setDeleteTarget(item)} disabled={loading || historyLoading}
+                aria-label={`删除对话：${item.title}`} title="删除这段对话"
+                className="p-2" style={{ color: 'var(--danger)' }}><Trash2 size={15} /></button>
+            </div>)}
+          </div>
+        </Drawer>
         <button type="button" onClick={newConversation}
           disabled={loading || historyLoading}
-          className="flex items-center gap-1.5 text-xs font-medium"
+          className="flex min-h-10 items-center gap-1.5 text-xs font-medium"
           style={{ color: 'var(--accent)', cursor: 'pointer', marginLeft: 'auto' }}>
           <Plus size={15} /> 新建对话
         </button>
       </div>
-      {historyOpen && <div style={{
-        display: 'grid', gap: '0.35rem', maxHeight: 180, overflowY: 'auto',
-        padding: '0.4rem', marginBottom: '0.75rem', borderRadius: 'var(--radius-md)',
-        backgroundColor: 'var(--surface-secondary)', border: '1px solid var(--border)',
-      }}>
-        {conversations.length === 0 && <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>暂无历史对话</span>}
-        {conversations.map(item => <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-          <button type="button" onClick={() => openConversation(item.id)}
-            disabled={loading || historyLoading}
-            className="text-xs text-left truncate"
-            style={{
-              flex: 1, minWidth: 0, padding: '0.55rem 0.7rem', borderRadius: 'var(--radius-sm)', cursor: 'pointer',
-              backgroundColor: item.id === conversationId ? 'var(--accent-subtle)' : 'var(--surface)',
-              color: 'var(--text-primary)',
-            }} title={item.title}>{item.title}</button>
-          <button type="button" onClick={() => setDeleteTarget(item)}
-            disabled={loading || historyLoading}
-            aria-label={`删除对话：${item.title}`} title="删除这段对话"
-            style={{ padding: '0.55rem', color: 'var(--danger)', cursor: 'pointer' }}>
-            <Trash2 size={15} />
-          </button>
-        </div>)}
-      </div>}
       {saveError && <p role="alert" className="text-xs mb-3" style={{ color: 'var(--danger)' }}>{saveError}</p>}
 
       {/* ═══ Chat Area ═══ */}
@@ -379,47 +331,24 @@ export default function AITutor() {
           borderBottom: '1px solid var(--border)',
           backgroundColor: 'var(--surface)',
         }}>
-          <TutorAvatar tutor={activeTutor} size={34} />
           <div style={{ flex: 1 }}>
             <div className="text-[13px] font-bold tracking-tight"
               style={{ color: 'var(--text-primary)' }}>{activeTutor.name}</div>
             <div className="text-[10px] font-medium"
-              style={{ color: 'var(--text-tertiary)' }}>{activeTutor.role} · {activeTutor.description.slice(0, 14)}...</div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <span style={{
-              width: 7, height: 7, borderRadius: '50%',
-              backgroundColor: 'var(--success)',
-              boxShadow: '0 0 6px var(--success)',
-            }} />
-            <span className="text-[10px] font-medium" style={{ color: 'var(--text-tertiary)' }}>在线</span>
+              style={{ color: 'var(--text-secondary)' }}>{activeTutor.role}</div>
           </div>
         </div>
 
         {/* ── Messages ── */}
-        <div ref={chatScrollRef} style={{
-          padding: '1rem', maxHeight: 400, overflowY: 'auto', minHeight: 300,
+        <div ref={chatScrollRef} aria-busy={visibleTutor !== tutor} style={{
+          padding: '1rem', maxHeight: 'min(52vh, 560px)', overflowY: 'auto', minHeight: messages.length ? 'min(26vh, 230px)' : undefined,
           backgroundColor: 'var(--surface)',
         }}>
           {/* Empty state */}
           {messages.length === 0 && (
-            <div style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center',
-              paddingTop: '2rem', paddingBottom: '1.5rem',
-            }}>
-              <TutorAvatar tutor={activeTutor} size={64} style={{ marginBottom: '0.75rem' }} />
-              <p className="text-sm font-semibold mb-1"
-                style={{ color: 'var(--text-primary)' }}>
-                {activeTutor.name} · {activeTutor.role}
-              </p>
-              <p className="text-xs mb-4 leading-relaxed text-center"
-                style={{ color: 'var(--text-tertiary)', maxWidth: 320 }}>
-                {activeTutor.description}
-              </p>
-              <div style={{
-                display: 'flex', flexWrap: 'wrap', gap: '0.4rem',
-                justifyContent: 'center', maxWidth: 380,
-              }}>
+            <div className="tutor-starters">
+              <p>{activeTutor.description}</p>
+              <div className="tutor-prompts">
                 {activeTutor.suggestions.map((q, i) => (
                   <button
                     key={i}
@@ -514,7 +443,7 @@ export default function AITutor() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
             placeholder={`向 ${activeTutor.name} 提问...`}
-            disabled={loading}
+            disabled={loading || historyLoading}
             style={{
               flex: 1, padding: '0.55rem 0.85rem',
               borderRadius: 'var(--radius-md)',

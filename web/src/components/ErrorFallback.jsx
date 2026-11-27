@@ -1,6 +1,7 @@
-import { AlertTriangle, RefreshCw, Home, ChevronDown, ChevronUp } from 'lucide-react'
+import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import Drawer from './Drawer'
+import StartupReady from './StartupReady'
 
 /**
  * ErrorFallback — friendly error screen shown when ErrorBoundary catches an error.
@@ -11,7 +12,6 @@ import { useState } from 'react'
  */
 export default function ErrorFallback({ error, onReset, recovering = false }) {
   const navigate = useNavigate()
-  const [showDetail, setShowDetail] = useState(false)
 
   const chunkError = window.wordmasterRecovery?.isChunkError(error)
   const errorMessage = error?.message || String(error ?? 'Unknown error')
@@ -32,6 +32,7 @@ export default function ErrorFallback({ error, onReset, recovering = false }) {
       className="min-h-screen flex items-center justify-center p-6"
       style={{ backgroundColor: 'var(--surface)' }}
     >
+      <StartupReady />
       <div
         className="rounded-2xl p-8 max-w-md w-full text-center animate-scale-in"
         style={{
@@ -66,15 +67,7 @@ export default function ErrorFallback({ error, onReset, recovering = false }) {
 
         {/* Error detail (collapsible) */}
         <div className="mb-6">
-          <button
-            onClick={() => setShowDetail(!showDetail)}
-            className="flex items-center justify-center gap-1.5 mx-auto text-xs font-medium transition-all hover:opacity-70"
-            style={{ color: 'var(--text-tertiary)' }}
-          >
-            {showDetail ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            错误详情
-          </button>
-          {showDetail && (
+          <Drawer title="错误详情">
             <div
               className="rounded-xl p-3 mt-2 text-left text-xs font-mono whitespace-pre-wrap break-all"
               style={{
@@ -86,7 +79,7 @@ export default function ErrorFallback({ error, onReset, recovering = false }) {
             >
               {errorMessage}
             </div>
-          )}
+          </Drawer>
         </div>
 
         {/* Actions */}

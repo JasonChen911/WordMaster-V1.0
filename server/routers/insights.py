@@ -162,7 +162,7 @@ def get_insights(db: Session = Depends(get_db)):
 @router.get("/api/home")
 def get_home(db: Session = Depends(get_db)):
     """Purpose-built homepage summary: answer "what should I learn today?"."""
-    from core import _get_active_book_id, _book_id_str, _get_progress_stats_sql
+    from core import _get_active_book_id, _book_id_str, _get_progress_stats_sql, count_next_day_recall
     from models import Book
     from study_summary import compute_study_summary
 
@@ -192,6 +192,7 @@ def get_home(db: Session = Depends(get_db)):
         "new_words": new_available,
         "high_risk": high_risk,
         "streak_days": streak,
+        "next_day_due": count_next_day_recall(db, bid) if bid else 0,
         "active_book": {
             "id": _book_id_str(db, bid) if bid else "",
             "book_name": book.book_name if book else "",

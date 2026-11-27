@@ -34,6 +34,7 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="wordmaster_seed_"))
     # Force database.py to build a fresh DB in an isolated dir.
     os.environ["WORDMASTER_DATA_DIR"] = str(tmp)
+    os.environ["WORDMASTER_SKIP_SEED"] = "1"
 
     try:
         # Import after the env override so database.py resolves the temp dir.

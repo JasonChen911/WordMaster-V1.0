@@ -8,8 +8,15 @@ import {
 import { api } from '../api'
 import { speakWord as pronounceWord } from '../tts'
 import Modal, { AlertModal } from '../components/Modal'
+import { getWordbookIconKey } from '../wordbookIcons'
 
 const PER_PAGE = 50
+const wordbookIcons = import.meta.glob('../assets/wordbooks/*.webp', { eager: true, query: '?url', import: 'default' })
+const DICTIONARY_TABS = [
+  { key: 'books', icon: BookMarked, label: '词书' },
+  { key: 'browse', icon: Search, label: '浏览' },
+  { key: 'import', icon: FileUp, label: '导入' },
+]
 
 /** Format supported by the importer */
 const FORMATS = {
@@ -56,6 +63,7 @@ export default function Dictionary() {
   const [searchResults, setSearchResults] = useState(null)
   const [searchLoading, setSearchLoading] = useState(false)
   const [tab, setTab] = useState('books')
+  const activeTabIndex = DICTIONARY_TABS.findIndex(({ key }) => key === tab)
   const [deleteTarget, setDeleteTarget] = useState(null)  // book to delete
   const [showResetModal, setShowResetModal] = useState(false)
   const [alertMsg, setAlertMsg] = useState(null)
@@ -244,20 +252,25 @@ export default function Dictionary() {
       </button>
 
       {/* ═══ Tabs ═══ */}
-      <div className="flex gap-1 mb-6 p-1 rounded-xl" style={{ backgroundColor: 'var(--surface-tertiary)' }}>
-        {[
-          { key: 'books', icon: BookMarked, label: '词书' },
-          { key: 'browse', icon: Search, label: '浏览' },
-          { key: 'import', icon: FileUp, label: '导入' },
-        ].map(({ key, icon: Icon, label }) => (
+      <div role="group" aria-label="词书管理视图" className="isolate grid grid-cols-3 gap-1 mb-6 p-1 rounded-xl"
+        style={{ backgroundColor: 'var(--surface-tertiary)' }}>
+        <span aria-hidden="true"
+          className="pointer-events-none col-start-1 row-start-1 rounded-lg transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{
+            backgroundColor: 'var(--surface-secondary)',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+            transform: `translateX(calc(${activeTabIndex * 100}% + ${activeTabIndex * 0.25}rem))`,
+          }} />
+        {DICTIONARY_TABS.map(({ key, icon: Icon, label }, index) => (
           <button
             key={key}
+            type="button"
+            aria-pressed={tab === key}
             onClick={() => setTab(key)}
-            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-all"
+            className="relative row-start-1 flex items-center justify-center gap-2 py-2.5 rounded-lg bg-transparent text-sm font-medium transition-colors duration-150 motion-reduce:transition-none"
             style={{
-              backgroundColor: tab === key ? 'var(--surface-secondary)' : 'transparent',
+              gridColumn: index + 1,
               color: tab === key ? 'var(--text-primary)' : 'var(--text-tertiary)',
-              boxShadow: tab === key ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
             }}>
             <Icon size={15} />
             {label}
@@ -271,6 +284,7 @@ export default function Dictionary() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
             {books.map((book) => {
               const isActive = activeBook?.id === book.id || book.is_active
+              const icon = wordbookIcons[`../assets/wordbooks/${getWordbookIconKey(book)}.webp`]
               return (
                 <div key={book.id}
                   className="card-interactive relative"
@@ -279,10 +293,14 @@ export default function Dictionary() {
                     borderWidth: isActive ? '2px' : '1px',
                   }}>
                   <div className="flex items-start justify-between mb-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-                      style={{ backgroundColor: isActive ? 'var(--accent-subtle)' : 'var(--surface-tertiary)' }}>
-                      <BookOpen size={18} style={{ color: isActive ? 'var(--accent)' : 'var(--text-tertiary)' }} />
-                    </div>
+                    {icon ? (
+                      <img src={icon} alt="" width={40} height={40} className="block h-10 w-10 shrink-0" />
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl flex items-center justify-center" aria-hidden="true"
+                        style={{ backgroundColor: isActive ? 'var(--accent-subtle)' : 'var(--surface-tertiary)' }}>
+                        <BookOpen size={18} style={{ color: isActive ? 'var(--accent)' : 'var(--text-tertiary)' }} />
+                      </div>
+                    )}
                     {isActive && <Badge color="var(--accent)" bg="var(--accent-subtle)">使用中</Badge>}
                   </div>
                   <h3 className="text-sm font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>

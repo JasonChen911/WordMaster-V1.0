@@ -41,7 +41,7 @@ for f in BUNDLE.rglob('*'):
 installer_datas.extend([
     (str(ROOT / 'installer_assets/welcome_logo.png'), 'installer_assets'),
     (str(ROOT / 'installer_assets/window_icon.png'), 'installer_assets'),
-    (str(PROJECT / 'resources/icon.ico'), 'installer_assets'),
+    (str(ROOT / 'installer_assets/icon.ico'), 'installer_assets'),
     (str(PROJECT / 'license_agreement.txt'), '.'),
 ])
 
@@ -72,7 +72,7 @@ exe = EXE(
     a.datas,
     [],
     name='WordMaster_Setup',
-    icon=str(PROJECT / 'resources/icon.ico'),
+    icon=str(ROOT / 'installer_assets/icon.ico'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

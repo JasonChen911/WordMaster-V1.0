@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Star, Sparkles, Loader2 } from 'lucide-react'
 import AudioControl from './AudioControl'
 import { api } from '../api'
+import Drawer from './Drawer'
 
 function spawnParticles(x, y, count = 10) {
   const colors = ['#6366f1','#818cf8','#10b981','#f59e0b','#ef4444']
@@ -71,6 +72,7 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
   // Throttle the tilt to once per animation frame and avoid reading layout on
   // every mousemove event (which would otherwise trigger layout thrashing).
   const handleMouseMove = (e) => {
+    if (e.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     pointerRef.current = { x: e.clientX, y: e.clientY }
     if (rafRef.current) return
     rafRef.current = requestAnimationFrame(() => {
@@ -138,18 +140,18 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
   if (!word) return null
 
   return (
-    <div style={{ perspective: '1200px' }} className="w-full">
+    <div ref={cardRef} onPointerMove={handleMouseMove} onPointerLeave={handleMouseLeave}
+      className="wm-word-hitbox w-full" style={{ perspective: '1200px' }}>
       <div
-        ref={cardRef}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
         onClick={handleClick}
-        className="relative w-full rounded-[24px] flex flex-col cursor-pointer select-none overflow-hidden"
+        className="wm-word-tilt relative w-full rounded-[24px] flex flex-col cursor-pointer select-none overflow-hidden"
         style={{
           transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(${isHovered && !showAnswer ? 1.006 : 1})`,
           transformStyle: 'preserve-3d',
           padding: '1.5rem',
-          transition: 'transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 0.5s ease',
+          transition: isHovered
+            ? 'transform 120ms ease-out, box-shadow 220ms ease'
+            : 'transform 460ms cubic-bezier(0.2, 0.7, 0.25, 1), box-shadow 320ms ease',
           backgroundColor: 'var(--surface-secondary)',
           border: '1px solid var(--border)',
           boxShadow: isHovered && !showAnswer
@@ -158,9 +160,11 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
         }}>
         {/* Glass glare */}
         <div
-          className="absolute inset-0 pointer-events-none rounded-[24px]"
+          className="wm-word-glare absolute inset-0 pointer-events-none rounded-[24px]"
           style={{
             background: `radial-gradient(circle at ${glareX}% ${glareY}%, rgba(255,255,255,${showAnswer ? 0.03 : 0.10}) 0%, transparent 50%)`,
+            opacity: isHovered ? 1 : 0,
+            transition: 'opacity 300ms ease',
           }}
         />
 
@@ -207,10 +211,11 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
         {!showAnswer && (
           <div className="flex flex-col items-center justify-center flex-1" style={{ minHeight: 260 }}>
             <h1
+              lang="en"
               className="text-[3.25rem] md:text-7xl font-extrabold mb-5 tracking-tight"
               style={{
                 color: 'var(--text-primary)',
-                letterSpacing: '-0.04em',
+                letterSpacing: 'calc(-0.04em + var(--wm-latin-spacing, 0em))',
                 animation: 'scaleIn 0.35s cubic-bezier(0.22, 0.61, 0.36, 1) forwards',
               }}>
               {word.english}
@@ -235,8 +240,8 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
           <div className="w-full" style={{ animation: 'scaleIn 0.3s cubic-bezier(0.22, 0.61, 0.36, 1) forwards' }}>
             {/* Word + phonetic header */}
             <div className="mb-3">
-              <h2 className="text-[2rem] font-bold tracking-tight mb-0.5"
-                style={{ color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>
+              <h2 lang="en" className="text-[2rem] font-bold tracking-tight mb-0.5"
+                style={{ color: 'var(--text-primary)', letterSpacing: 'calc(-0.03em + var(--wm-latin-spacing, 0em))' }}>
                 {word.english}
               </h2>
               {word.phonetic && (
@@ -267,37 +272,6 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
               </div>
             )}
 
-            {/* AI Explain button — only when configured */}
-            {aiConfigured !== false && (
-              <button
-                onClick={handleAIExplain}
-                disabled={aiLoading}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold
-                           transition-all duration-300 mb-3"
-                style={{
-                  backgroundColor: aiExpanded ? 'var(--accent-subtle)' : 'var(--surface-tertiary)',
-                  color: aiExpanded ? 'var(--accent)' : 'var(--text-tertiary)',
-                  border: aiExpanded ? '1px solid color-mix(in srgb, var(--accent) 20%, transparent)' : '1px solid transparent',
-                  cursor: aiLoading ? 'wait' : 'pointer',
-                }}
-                onMouseEnter={(e) => {
-                  if (!aiExpanded) {
-                    e.currentTarget.style.backgroundColor = 'var(--accent-subtle)'
-                    e.currentTarget.style.color = 'var(--accent)'
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!aiExpanded) {
-                    e.currentTarget.style.backgroundColor = 'var(--surface-tertiary)'
-                    e.currentTarget.style.color = 'var(--text-tertiary)'
-                  }
-                }}
-              >
-                <Sparkles size={13} className={aiLoading ? 'animate-spin' : ''} />
-                {aiLoading ? 'AI分析中...' : aiExpanded ? '收起详细释义' : '查看详细释义'}
-              </button>
-            )}
-
             {/* Proficiency bar */}
             <div className="flex items-center gap-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
               <span className="text-[11px] font-semibold uppercase tracking-wider"
@@ -316,19 +290,15 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
             </div>
 
             {/* ═══ AI Explanation Card ═══ */}
-            <div style={{
-              maxHeight: aiExpanded ? '600px' : '0px',
-              opacity: aiExpanded ? 1 : 0,
-              overflow: 'hidden',
-              transition: 'max-height 0.4s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.35s ease, margin-top 0.3s ease',
-              marginTop: aiExpanded ? '1rem' : '0',
-            }}>
+            {aiConfigured !== false && (
+            <div className="mt-3">
+              <Drawer title={aiLoading ? 'AI 分析中…' : '查看详细释义'} icon={Sparkles} open={aiExpanded} disabled={aiLoading}
+                onToggle={event => { if (aiExpanded) setAiExpanded(false); else handleAIExplain(event) }}>
               {(aiLoading || aiData || aiError) && (
                 <div className="rounded-xl p-4"
                   style={{
                     backgroundColor: 'var(--surface)',
                     border: '1px solid var(--border)',
-                    animation: aiExpanded ? 'scaleIn 0.3s cubic-bezier(0.22, 0.61, 0.36, 1) forwards' : 'none',
                   }}>
                   {/* Loading state */}
                   {aiLoading && (
@@ -413,7 +383,7 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
                           style={{ backgroundColor: 'var(--surface-tertiary)' }}>
                           <span className="text-[10px] font-semibold uppercase tracking-wider"
                             style={{ color: 'var(--text-tertiary)' }}>例句</span>
-                          <p className="text-sm italic mt-1 leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                          <p lang="en" className="text-sm italic mt-1 leading-relaxed" style={{ color: 'var(--text-primary)' }}>
                             {aiData.example_en}
                           </p>
                           {aiData.example_cn && (
@@ -456,7 +426,9 @@ export default function WordCard({ word, showAnswer, onToggleAnswer, onToggleFav
                   )}
                 </div>
               )}
+              </Drawer>
             </div>
+            )}
           </div>
         )}
       </div>

@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
-import { ArrowLeft, Sparkles, BookOpen, Loader2, Volume2, ChevronDown, ChevronUp, Shuffle, Check, X, Search, PlusCircle, CheckCircle2, Pause, Square, Play, History, Trash2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, Volume2, Shuffle, Check, X, Search, PlusCircle, CheckCircle2, Pause, Square, Play, History, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import SegmentControl from '../components/SegmentControl'
 import { api } from '../api'
 import { speakWord as pronounceWord, getAccent } from '../tts'
 import { ReadingPlayer } from '../readingPlayer'
 import Modal from '../components/Modal'
+import Drawer, { ChoiceDrawer } from '../components/Drawer'
+import './WorkspacePages.css'
 
 const EXAMS = [
   { id: '高中英语', label: '高中英语' },
@@ -23,66 +25,6 @@ const WORD_COUNTS = [
   { label: '长 · 800词', value: 800 },
   { label: '挑战 · 1200词', value: 1200 },
 ]
-
-/* ── Custom Dropdown — Crystalline glass style ── */
-function Dropdown({ value, onChange, options, label }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  useEffect(() => {
-    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h)
-  }, [])
-  const selected = options.find(o => o.id === value)
-  return (
-    <div ref={ref} style={{ position: 'relative', flex: 1 }}>
-      <label className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>{label}</label>
-      <button onClick={() => setOpen(!open)}
-        style={{
-          width: '100%', marginTop: 4, padding: '0.5rem 0.75rem',
-          borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--surface)',
-          border: '1px solid var(--border)', color: 'var(--text-primary)',
-          fontSize: '0.8125rem', fontFamily: 'inherit', cursor: 'pointer',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          transition: 'all 0.2s ease',
-        }}>
-        <span>{selected?.label || value}</span>
-        <ChevronDown size={14} style={{
-          color: 'var(--text-tertiary)',
-          transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
-          transition: 'transform 0.25s ease',
-        }} />
-      </button>
-      {open && (
-        <div style={{
-          position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, marginTop: 4,
-          borderRadius: 'var(--radius-md)', backgroundColor: 'var(--surface-secondary)',
-          border: '1px solid var(--border)',
-          boxShadow: '0 12px 40px rgba(0,0,0,0.10)',
-          overflow: 'hidden',
-          animation: 'dropdownIn 0.25s cubic-bezier(0.22, 0.61, 0.36, 1) forwards',
-        }}>
-          {options.map(o => (
-            <button key={o.id} onClick={() => { onChange(o.id); setOpen(false) }}
-              style={{
-                width: '100%', padding: '0.55rem 0.75rem', textAlign: 'left',
-                border: 'none', borderBottom: '1px solid var(--border)',
-                backgroundColor: value === o.id ? 'var(--accent-subtle)' : 'transparent',
-                color: value === o.id ? 'var(--accent)' : 'var(--text-primary)',
-                fontSize: '0.8125rem', fontFamily: 'inherit', cursor: 'pointer',
-                fontWeight: value === o.id ? 600 : 400,
-                transition: 'background-color 0.15s ease',
-              }}
-              onMouseEnter={e => { if (value !== o.id) e.target.style.backgroundColor = 'var(--surface-tertiary)' }}
-              onMouseLeave={e => { if (value !== o.id) e.target.style.backgroundColor = 'transparent' }}>
-              {o.label}
-              {value === o.id && <Check size={12} style={{ marginLeft: 6, display: 'inline', color: 'var(--accent)' }} />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 export default function Reading() {
   const navigate = useNavigate()
@@ -223,77 +165,14 @@ export default function Reading() {
     ? article.questions.filter(q => userAnswers[q.question] === q.answer).length
     : 0
 
-  return (
-    <div className="page" style={{ maxWidth: 760, animation: 'fadeSlideIn 0.35s ease forwards' }}>
-      <style>{`
-        @keyframes dropdownIn {
-          from { opacity: 0; transform: translateY(-8px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeSlideIn {
-          from { opacity: 0; transform: translateY(12px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes reviewIn {
-          from { opacity: 0; max-height: 0; }
-          to   { opacity: 1; max-height: 2000px; }
-        }
-      `}</style>
-
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1.5rem' }}>
-        <button onClick={() => navigate('/')} className="ios-icon-button"><ArrowLeft size={19} /></button>
-        <div>
-          <h1 className="text-lg font-bold tracking-tight" style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>AI 阅读</h1>
-          <p className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>生成专属英语阅读材料 · 智能出题 · 详细解析</p>
-        </div>
-      </div>
-
-      <div style={{ marginBottom: '1rem' }}>
-        <button onClick={() => setShowHistory(v => !v)}
-          aria-expanded={showHistory}
-          className="ios-button ios-button-secondary"
-          style={{ width: '100%', justifyContent: 'center' }}>
-          <History size={16} /> 历史记录 ({history.length})
-        </button>
-        {showHistory && (
-          <div style={{ marginTop: '0.6rem', padding: '0.6rem', borderRadius: 'var(--radius-lg)', backgroundColor: 'var(--surface-secondary)', border: '1px solid var(--border)', maxHeight: 280, overflowY: 'auto' }}>
-            {history.length === 0 && <p className="text-xs text-center py-4" style={{ color: 'var(--text-tertiary)' }}>还没有生成记录</p>}
-            {history.map(item => (
-              <div key={item.id} style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
-                <button onClick={() => openHistoryItem(item.id)} disabled={historyLoading}
-                  style={{ flex: 1, minWidth: 0, textAlign: 'left', padding: '0.65rem', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-primary)' }}>
-                  <span className="text-sm font-semibold">{item.title}</span>
-                  <span className="text-xs block mt-1" style={{ color: 'var(--text-tertiary)' }}>
-                    {new Date(item.created_at).toLocaleString('zh-CN')} · {item.exam} · {item.level} · {item.topic}
-                  </span>
-                  <span className="text-xs block mt-1" style={{ color: 'var(--accent)' }}>
-                    题型：{item.question_types?.join('、') || '选择题'}
-                  </span>
-                </button>
-                <button type="button" onClick={() => setDeleteTarget(item)} disabled={historyLoading}
-                  aria-label={`删除阅读记录：${item.title}`} title="删除这条记录"
-                  style={{ padding: '0.65rem', marginRight: '0.25rem', color: 'var(--danger)', cursor: 'pointer' }}>
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Config card */}
-      <div style={{
-        backgroundColor: 'var(--surface-secondary)', border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-xl)', padding: '1.25rem', marginBottom: '1.25rem',
-        animation: 'fadeSlideIn 0.4s 0.05s ease both',
-      }}>
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-          <Dropdown value={exam} onChange={setExam} options={EXAMS} label="考试类型" />
-          <div style={{ flex: 1 }}>
+  const setup = (
+      <section className="reading-config" aria-label="生成阅读练习">
+        <div className="reading-config-fields">
+          <ChoiceDrawer value={exam} onChange={setExam} options={EXAMS} label="考试类型" />
+          <div className="min-w-0">
             <label className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>难度</label>
             <div style={{ marginTop: 4 }}>
-              <SegmentControl options={LEVELS} value={level} onChange={setLevel} size="sm" />
+              <SegmentControl options={LEVELS} value={level} onChange={setLevel} size="sm" fit />
             </div>
           </div>
         </div>
@@ -327,26 +206,45 @@ export default function Reading() {
             value={WORD_COUNTS.find(w => w.value === words)?.label || '中 · 500词'}
             onChange={label => setWords(WORD_COUNTS.find(w => w.label === label)?.value || 500)}
             size="sm"
+            fit
           />
         </div>
 
-        <button onClick={handleGenerate} disabled={loading}
-          style={{
-            width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-            padding: '0.7rem', borderRadius: 'var(--radius-md)',
-            backgroundColor: loading ? 'var(--surface-tertiary)' : 'var(--accent)',
-            color: loading ? 'var(--text-tertiary)' : '#fff', border: 'none',
-            cursor: loading ? 'wait' : 'pointer', fontSize: '0.875rem', fontWeight: 600,
-            transition: 'all 0.25s cubic-bezier(0.22, 0.61, 0.36, 1)',
-            boxShadow: loading ? 'none' : '0 2px 8px color-mix(in srgb, var(--accent) 30%, transparent)',
-            transform: loading ? 'none' : undefined,
-          }}
-          className={loading ? '' : 'btn-hover-scale'}>
-          {loading ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
-          {loading ? 'AI 正在准备你的阅读材料...' : '生成文章'}
+        <button onClick={handleGenerate} disabled={loading} aria-busy={loading} className="ios-button ios-button-primary reading-generate">
+          {loading ? (
+            <span className="reading-loader" aria-hidden="true"><span /><span /><span /></span>
+          ) : <BookOpen size={17} aria-hidden="true" />}
+          {loading ? '正在生成文章…' : '生成文章'}
         </button>
+        <div className="reading-generation-progress"
+          role={loading ? 'progressbar' : undefined} aria-label={loading ? '文章生成中' : undefined}
+          aria-hidden={loading ? undefined : true}>
+          {loading && <span />}
+        </div>
+      </section>
+  )
+
+  return (
+    <div className="page workspace-page reading-page">
+      <style>{`
+        @keyframes reviewIn {
+          from { opacity: 0; max-height: 0; }
+          to   { opacity: 1; max-height: 2000px; }
+        }
+      `}</style>
+
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem' }}>
+        <button onClick={() => navigate('/')} className="ios-icon-button"><ArrowLeft size={19} /></button>
+        <div>
+          <h1 className="text-lg font-bold tracking-tight" style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>AI 阅读</h1>
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>选主题、读文章，再做理解练习。</p>
+        </div>
       </div>
 
+      <div className="reading-workspace">
+        <div className="reading-main">
+          {!article && setup}
       {/* Error */}
       {error && (
         <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--danger-subtle)', border: '1px solid var(--danger)', color: 'var(--danger)', fontSize: '0.8125rem', marginBottom: '1rem' }}>
@@ -356,11 +254,7 @@ export default function Reading() {
 
       {/* Article display */}
       {article && !loading && (
-        <div style={{
-          backgroundColor: 'var(--surface-secondary)', border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-xl)', padding: '1.5rem',
-          animation: 'fadeSlideIn 0.4s ease forwards',
-        }}>
+        <article className="reading-article">
           <h2 className="text-xl font-bold mb-4 tracking-tight" style={{ color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
             {article.title}
           </h2>
@@ -394,20 +288,15 @@ export default function Reading() {
           </div>
 
           {/* Content */}
-          <div style={{ fontSize: `${fontSize}px`, lineHeight: 1.8, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', marginBottom: '1.5rem' }}>
+          <div lang="en" style={{ fontSize: `${fontSize}px`, lineHeight: 1.8, color: 'var(--text-primary)', whiteSpace: 'pre-wrap', marginBottom: '1.5rem' }}>
             {article.content}
           </div>
 
           {/* Vocabulary */}
           {article.vocabulary?.length > 0 && (
             <div style={{ marginBottom: '1.25rem' }}>
-              <button onClick={() => setShowVocab(!showVocab)}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 600, marginBottom: showVocab ? '0.65rem' : 0 }}>
-                <BookOpen size={14} style={{ color: 'var(--accent)' }} />
-                重点词汇 ({article.vocabulary.length})
-                {showVocab ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              </button>
-              {showVocab && (
+              <Drawer title="重点词汇" summary={`${article.vocabulary.length} 词`} icon={BookOpen}
+                open={showVocab} onToggle={() => setShowVocab(value => !value)}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
                   {article.vocabulary.map((v, i) => (
                     <button key={i} onClick={() => { setSelectedVocab(v); speakWord(v.word) }}
@@ -418,17 +307,16 @@ export default function Reading() {
                         cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600,
                         color: 'var(--text-primary)', transition: 'all 0.2s ease',
                       }}>
-                      {v.word}
+                      <span lang="en">{v.word}</span>
                       <span style={{ color: 'var(--text-tertiary)', fontWeight: 400, marginLeft: 4 }}>{v.meaning}</span>
                     </button>
                   ))}
                 </div>
-              )}
-              {selectedVocab && showVocab && (
+              {selectedVocab && (
                 <div style={{ marginTop: '0.5rem', padding: '0.75rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.875rem' }}>{selectedVocab.word}</span>
+                      <span lang="en" style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.875rem' }}>{selectedVocab.word}</span>
                       <button onClick={() => speakWord(selectedVocab.word)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent)' }}><Volume2 size={13} /></button>
                     </div>
                     <button onClick={() => addWordToStudy(selectedVocab)}
@@ -445,9 +333,10 @@ export default function Reading() {
                     </button>
                   </div>
                   <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{selectedVocab.meaning}</p>
-                  {selectedVocab.example && <p className="text-xs italic" style={{ color: 'var(--text-tertiary)' }}>"{selectedVocab.example}"</p>}
+                  {selectedVocab.example && <p lang="en" className="text-xs italic" style={{ color: 'var(--text-tertiary)' }}>"{selectedVocab.example}"</p>}
                 </div>
               )}
+              </Drawer>
             </div>
           )}
 
@@ -531,7 +420,7 @@ export default function Reading() {
                 borderLeft: '4px solid var(--accent)',
               }}>
                 <h3 className="text-sm font-bold mb-3" style={{ color: 'var(--text-primary)' }}>
-                  📖 阅读解析
+                  阅读解析
                 </h3>
                 {/* Score */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
@@ -568,7 +457,7 @@ export default function Reading() {
                       </p>
                       {q.explanation && (
                         <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)', fontStyle: 'italic' }}>
-                          💡 {q.explanation}
+                          {q.explanation}
                         </p>
                       )}
                     </div>
@@ -577,8 +466,39 @@ export default function Reading() {
               </div>
             </div>
           )}
-        </div>
+        </article>
       )}
+        </div>
+        <aside className="reading-sidebar" aria-label="阅读工具">
+      <div style={{ marginBottom: '1rem' }}>
+        <Drawer title="历史记录" summary={`${history.length} 条`} icon={History} open={showHistory} onToggle={() => setShowHistory(value => !value)}>
+          <div style={{ maxHeight: 280, overflowY: 'auto', scrollbarGutter: 'stable' }}>
+            {history.length === 0 && <p className="text-xs text-center py-4" style={{ color: 'var(--text-tertiary)' }}>还没有生成记录</p>}
+            {history.map(item => (
+              <div key={item.id} style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
+                <button onClick={() => openHistoryItem(item.id)} disabled={historyLoading}
+                  style={{ flex: 1, minWidth: 0, textAlign: 'left', padding: '0.65rem', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-primary)' }}>
+                  <span className="text-sm font-semibold">{item.title}</span>
+                  <span className="text-xs block mt-1" style={{ color: 'var(--text-tertiary)' }}>
+                    {new Date(item.created_at).toLocaleString('zh-CN')} · {item.exam} · {item.level} · {item.topic}
+                  </span>
+                  <span className="text-xs block mt-1" style={{ color: 'var(--accent)' }}>
+                    题型：{item.question_types?.join('、') || '选择题'}
+                  </span>
+                </button>
+                <button type="button" onClick={() => setDeleteTarget(item)} disabled={historyLoading}
+                  aria-label={`删除阅读记录：${item.title}`} title="删除这条记录"
+                  style={{ padding: '0.65rem', marginRight: '0.25rem', color: 'var(--danger)', cursor: 'pointer' }}>
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </Drawer>
+      </div>
+          {article && <Drawer title="新建阅读练习">{setup}</Drawer>}
+        </aside>
+      </div>
       <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)}
         title="删除阅读记录？"
         message={deleteTarget ? `“${deleteTarget.title}”及其题目会从本机永久删除。` : ''}

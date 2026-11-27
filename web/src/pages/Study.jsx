@@ -8,7 +8,9 @@ import { api } from '../api'
 import { speakWord, preloadQueue, getAutoPlay, stop as stopTts } from '../tts'
 import WordCard from '../components/WordCard'
 import Modal, { AlertModal } from '../components/Modal'
-import Celebration from '../components/Celebration'
+import SpellingPractice from '../components/SpellingPractice'
+import { isSpellingEnabled } from '../studyPreferences'
+import Celebration, { StudyBadge } from '../components/Celebration'
 
 // ═══════════════════════════════════════════════════════════════
 // Crystalline Literacy — Study Page
@@ -28,11 +30,15 @@ export default function Study() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const focusedWordId = searchParams.get('word_id')
+  const requestedMode = searchParams.get('mode')
+  const queueMode = requestedMode === 'new' || requestedMode === 'next-day' ? requestedMode : 'mixed'
   const [words, setWords] = useState([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [showAnswer, setShowAnswer] = useState(false)
   const [loading, setLoading] = useState(true)
   const [completed, setCompleted] = useState(false)
+  const [practiceOffer, setPracticeOffer] = useState(true)
+  const [practicing, setPracticing] = useState(false)
   const [sessionStats, setSessionStats] = useState({ too_easy: 0, know: 0, fuzzy: 0, unknown: 0 })
   const [animating, setAnimating] = useState(false)
   const [error, setError] = useState(null)
@@ -53,6 +59,7 @@ export default function Study() {
   const autoPlayTimerRef = useRef(null)
   const bookIdRef = useRef(null)
   const sessionIdRef = useRef(`study-${Date.now()}-${Math.floor(Math.random() * 1e6)}`)
+  const submitting = useRef(false)
 
   // ── Unified study summary (daily goal + ETA, same as the homepage) ──
   const fetchSummary = useCallback(async () => {
@@ -64,16 +71,20 @@ export default function Study() {
   }, [])
 
   // ── Load words (queue size = unified daily goal) ──
-  const fetchWords = useCallback(async (bookId, goal) => {
+  const fetchWords = useCallback(async (bookId, goal = 20) => {
     setLoading(true); setError(null)
     try {
-      const data = focusedWordId ? [await api.getWord(focusedWordId)] : await api.getStudyQueue(bookId, goal)
+      const count = Math.min(goal, queueMode === 'next-day' ? 8 : 50)
+      const data = focusedWordId ? [await api.getWord(focusedWordId)] : await api.getStudyQueue(bookId, count, queueMode)
+      sessionIdRef.current = `study-${Date.now()}-${Math.random().toString(36).slice(2)}`
+      setPracticeOffer(true)
+      setPracticing(false)
       setWords(data)
     } catch (e) {
       setError('Failed to load words.')
       console.error(e)
     } finally { setLoading(false) }
-  }, [focusedWordId])
+  }, [focusedWordId, queueMode])
 
   // ── Init ──
   useEffect(() => {
@@ -133,19 +144,26 @@ export default function Study() {
   }
 
   const handleResult = async (result) => {
-    if (!currentWord || animating) return
+    if (!currentWord || animating || submitting.current) return
+    submitting.current = true
     setAnimating(true)
     const secondsSpent = Math.round((Date.now() - cardStartTime.current) / 1000)
     const responseTimeMs = Date.now() - cardStartTime.current
+    let savedResult = result
     try {
       const resp = await api.recordStudy(currentWord.english, result, secondsSpent, sessionIdRef.current, responseTimeMs)
-      setSessionStats(prev => ({ ...prev, [result]: prev[result] + 1 }))
+      savedResult = resp?.recorded_result ?? result
+      setSessionStats(prev => ({ ...prev, [savedResult]: prev[savedResult] + 1 }))
       setDailyCompleted(prev => prev + 1)
       setLastFsrs(resp?.fsrs || null)
       fetchSummary() // refresh the unified ETA after completing a word
     } catch (e) {
       console.error(e)
       setLastFsrs(null)
+      setAlertMsg('本次作答未确认保存，请重试。')
+      setAnimating(false)
+      submitting.current = false
+      return
     }
 
     setTransition('out')
@@ -157,9 +175,10 @@ export default function Study() {
         cardStartTime.current = Date.now()
       } else {
         setCompleted(true)
-        triggerCelebration()
+        triggerCelebration(savedResult)
       }
       setAnimating(false)
+      submitting.current = false
       setTransition('in')
     }, 550)
   }
@@ -228,9 +247,9 @@ export default function Study() {
     } catch (e) { console.error(e) }
   }
 
-  const triggerCelebration = async () => {
+  const triggerCelebration = async (lastResult) => {
     const total = sessionStats.too_easy + sessionStats.know + sessionStats.fuzzy + sessionStats.unknown + 1
-    const known = sessionStats.too_easy + sessionStats.know + 1
+    const known = sessionStats.too_easy + sessionStats.know + Number(lastResult === 'know' || lastResult === 'too_easy')
     try {
       const dashData = await api.getDashboard(bookIdRef.current)
       setCelebrationData({ wordsCount: total, masteredToday: known, streakDays: dashData?.streak_days || 0 })
@@ -358,6 +377,11 @@ export default function Study() {
   // Completed
   // ═══════════════════════════════════════
   if (completed) {
+    const spellingWords = words.filter(word => word.chinese?.trim() && word.english?.trim())
+    if (practicing) {
+      return <SpellingPractice words={spellingWords} sessionId={sessionIdRef.current}
+        onExit={() => setPracticing(false)} />
+    }
     const total = sessionStats.too_easy + sessionStats.know + sessionStats.fuzzy + sessionStats.unknown
     const known = sessionStats.too_easy + sessionStats.know
     const accuracy = total > 0 ? Math.round((known / total) * 100) : 0
@@ -375,20 +399,14 @@ export default function Study() {
 
         <div className="page">
           <div className="text-center py-12">
-            {/* Trophy */}
-            <div className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 relative"
-              style={{ backgroundColor: 'var(--accent-subtle)' }}>
-              <div className="absolute inset-0 rounded-full animate-sound-wave"
-                style={{ border: '2px solid var(--accent)', opacity: 0.25 }} />
-              <Trophy size={38} style={{ color: 'var(--accent)' }} />
-            </div>
+            <div className="flex justify-center mb-4"><StudyBadge /></div>
 
             <h2 className="text-[1.75rem] font-bold mb-2 tracking-tight"
               style={{ color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>
-              学习完成
+              {queueMode === 'next-day' ? '隔天回忆完成' : '学习完成'}
             </h2>
             <p className="text-sm mb-8" style={{ color: 'var(--text-secondary)' }}>
-              {total} 个单词 · {accuracy}% 正确率
+              {queueMode === 'next-day' ? `回忆正确 ${known}/${total} · 忘记 ${sessionStats.unknown} 词已安排复习` : `${total} 个单词 · ${accuracy}% 正确率`}
             </p>
 
             {/* Stat cards grid */}
@@ -411,6 +429,18 @@ export default function Study() {
               ))}
             </div>
 
+            {practiceOffer && !focusedWordId && queueMode !== 'next-day' && isSpellingEnabled() && spellingWords.length > 0 && (
+              <section className="card mb-5 text-left">
+                <h3 className="text-sm font-semibold mb-2">要换种方式巩固这一轮吗？</h3>
+                <div className="flex flex-wrap gap-2">
+                  <button className="ios-button ios-button-primary" onClick={() => {
+                    setPracticeOffer(false)
+                    setPracticing(true)
+                  }}>开始拼词</button>
+                  <button className="ios-button ios-button-secondary" onClick={() => setPracticeOffer(false)}>暂不练习</button>
+                </div>
+              </section>
+            )}
             {/* Actions */}
             <div className="flex gap-3 justify-center">
               <button onClick={() => {
@@ -575,7 +605,7 @@ export default function Study() {
       {/* ═══ Why? / footer hint ═══ */}
       <div className="text-center mt-6 flex items-center justify-center gap-3">
         <p className="text-[11px]" style={{ color: 'var(--text-tertiary)', opacity: 0.5 }}>
-          点击卡片查看释义 · 键盘 1-4 快速作答
+          {queueMode === 'next-day' ? '先回忆词义，再翻卡核对 · 键盘 1-4 作答' : '点击卡片查看释义 · 键盘 1-4 快速作答'}
         </p>
         <button
           onClick={openWhy}

@@ -5,6 +5,9 @@ import App from './App'
 import { ThemeProvider } from './theme/ThemeContext'
 import ErrorBoundary from './components/ErrorBoundary'
 import './index.css'
+import { applyFontPreset, getFontPreset } from './fontPresets'
+
+applyFontPreset(getFontPreset().id)
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -17,10 +20,4 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>
 )
-
-// Dismiss splash screen after React mounts
-// Small delay ensures the first frame has rendered
-setTimeout(() => {
-  window.dispatchEvent(new Event('app-mounted'))
-}, 300)
 

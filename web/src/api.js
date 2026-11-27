@@ -42,17 +42,20 @@ export const api = {
     const params = bookId ? `?book_id=${bookId}` : ''
     return request(`/dashboard${params}`)
   },
-  getHome: () => request('/home'),
+  getHome: options => request('/home', options),
+  getSkipCrossBook: () => request('/settings/skip-cross-book'),
+  setSkipCrossBook: (enabled) => request(`/settings/skip-cross-book?enabled=${enabled}`, { method: 'POST' }),
 
   // Words
   getTodayWords: (bookId = null) => {
     const params = bookId ? `?book_id=${bookId}` : ''
     return request(`/words/today${params}`)
   },
-  getStudyQueue: (bookId = null, count = 20) => {
+  getStudyQueue: (bookId = null, count = 20, mode = 'mixed') => {
     const params = new URLSearchParams()
     if (bookId) params.set('book_id', String(bookId))
     params.set('count', String(count))
+    if (mode !== 'mixed') params.set('mode', mode)
     return request(`/words/study-queue?${params}`)
   },
   getWord: (id) => request(`/words/${id}`),
@@ -68,8 +71,12 @@ export const api = {
   recordStudy: (wordId, result, secondsSpent = 0, sessionId = '', responseTimeMs = 0) =>
     request('/study', {
       method: 'POST',
-      body: JSON.stringify({ word_id: wordId, result, seconds_spent: secondsSpent, session_id: sessionId, response_time_ms: responseTimeMs }),
+      body: JSON.stringify({ word_id: wordId, result, seconds_spent: secondsSpent, session_id: sessionId, response_time_ms: responseTimeMs, idempotent: Boolean(sessionId) }),
     }),
+  scheduleSpellingLapse: (word, sessionId) => request('/study', {
+    method: 'POST',
+    body: JSON.stringify({ word_id: word, result: 'unknown', session_id: sessionId, spelling_lapse: true }),
+  }),
 
   // Learning events (exercise / confusion / reading answers)
   recordEvent: (event) => request('/events', {
@@ -252,14 +259,6 @@ export const api = {
     }),
   getWordSource: (wordId) => request(`/words/${wordId}/source`),
 
-  // Teacher MVP
-  getTeacherOverview: () => request('/teacher/overview'),
-  getTeacherReport: () => request('/teacher/report', { method: 'POST', timeout: 40000 }),
-  createCourse: (name, description, bookId) =>
-    request('/teacher/courses', {
-      method: 'POST',
-      body: JSON.stringify({ name, description, book_id: bookId }),
-    }),
 
   // Mistake book (错词本)
   getMistakes: (source = 'all') => request(`/mistakes?source=${source}`),

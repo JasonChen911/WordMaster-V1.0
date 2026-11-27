@@ -2,7 +2,7 @@
 
 Simulates the full WordMaster core loop (A→V from the acceptance criteria):
 material → AI analyze → confirm → study → FSRS → repeated errors → diagnosis →
-targeted practice → learning event → insights → reading loop → teacher preview.
+targeted practice → learning event → insights → reading loop.
 
 Run:  python tests/test_full_flow.py
 """
@@ -105,10 +105,6 @@ check("Q insights events present", ins.get("events", {}).get("total_events", 0) 
 rd = client.post("/api/reading/add-word", json={"word": "flowword", "meaning": "流程", "source_document": "AI and Education", "source_sentence": "AI is transforming education."}).json()
 src = client.get(f"/api/words/{rd['word_id']}/source").json()
 check("U source sentence recorded", src.get("found") is True and "transforming" in src.get("source_sentence", ""))
-
-# V — teacher preview
-t = client.get("/api/teacher/overview").json()
-check("V teacher preview has demo data", t.get("is_demo") is True and t.get("class_stats", {}).get("student_count", 0) > 0)
 
 print()
 print("=" * 60)

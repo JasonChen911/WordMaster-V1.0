@@ -212,52 +212,6 @@ class SourceWord(Base):
     )
 
 
-class Course(Base):
-    """A teacher-authored course (Local Classroom MVP).
-
-    Demo courses/classes are explicitly flagged ``is_demo`` so they are never
-    presented as real user data.
-    """
-    __tablename__ = "courses"
-
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, nullable=False)
-    description = Column(String, default="")
-    book_id = Column(Integer, nullable=True)   # optional linked word book
-    is_demo = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=func.now())
-
-
-class Student(Base):
-    """A student in a local classroom (demo data is flagged ``is_demo``)."""
-    __tablename__ = "students"
-
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, nullable=False)
-    class_name = Column(String, default="Demo Class")
-    is_demo = Column(Boolean, default=True)
-    words_studied = Column(Integer, default=0)
-    words_mastered = Column(Integer, default=0)
-    total_reviews = Column(Integer, default=0)
-    correct_count = Column(Integer, default=0)
-    lapses = Column(Integer, default=0)
-    created_at = Column(DateTime, default=func.now())
-
-
-class StudentWordStat(Base):
-    """Per-student, per-word performance used to compute class weak points."""
-    __tablename__ = "student_word_stats"
-
-    id = Column(Integer, primary_key=True, index=True)
-    student_id = Column(Integer, ForeignKey("students.id"), nullable=False, index=True)
-    word = Column(String, nullable=False, index=True)
-    wrong_count = Column(Integer, default=0)
-    accuracy_rate = Column(Float, default=0.0)
-    lapses = Column(Integer, default=0)
-
-    __table_args__ = (
-        UniqueConstraint("student_id", "word", name="uq_student_word"),
-    )
 
 
 class LearningEvent(Base):

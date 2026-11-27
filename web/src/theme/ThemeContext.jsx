@@ -67,6 +67,17 @@ export function ThemeProvider({ children }) {
     }
 
     applyVars(vars)
+    const background = vars['--background']
+    try {
+      localStorage.setItem('wordmaster-startup-bg', background)
+      localStorage.setItem('wordmaster-startup-ink', vars['--text-primary'])
+    } catch {}
+
+    const rememberBackground = () => {
+      window.pywebview?.api?.remember_startup_background?.(background)?.catch(() => {})
+    }
+    rememberBackground()
+    window.addEventListener('pywebviewready', rememberBackground)
 
     // Dark class for Tailwind
     if (isDark) root.classList.add('dark')
@@ -80,6 +91,7 @@ export function ThemeProvider({ children }) {
           'background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease')
       })
     }
+    return () => window.removeEventListener('pywebviewready', rememberBackground)
   }, [state.name, state.mode, state.custom])
 
   // Persist

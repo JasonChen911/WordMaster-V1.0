@@ -16,6 +16,7 @@ import threading
 import logging
 import json
 import http.client
+import re
 from pathlib import Path
 from logging.handlers import RotatingFileHandler
 
@@ -36,6 +37,17 @@ from platform_paths import user_data_dir  # noqa: E402
 # ─── Logging ────────────────────────────────────────────────────
 DATA_DIR = user_data_dir()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+STARTUP_BACKGROUND = DATA_DIR / 'startup-background.txt'
+
+
+def startup_background():
+    try:
+        value = STARTUP_BACKGROUND.read_text(encoding='ascii').strip()
+        if re.fullmatch(r'#[0-9a-fA-F]{6}', value):
+            return value
+    except (OSError, UnicodeError):
+        pass
+    return '#F1F0ED'
 
 log_handlers = [
     RotatingFileHandler(DATA_DIR / "desktop.log", maxBytes=2 * 1024 * 1024,
@@ -273,6 +285,14 @@ class Api:
         self._port = port
         self._api_base = f"http://127.0.0.1:{port}"
 
+    def remember_startup_background(self, value):
+        if isinstance(value, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', value):
+            try:
+                if startup_background() != value:
+                    STARTUP_BACKGROUND.write_text(value, encoding='ascii')
+            except OSError:
+                pass
+
     def select_dictionary(self) -> str:
         """Open Windows native file dialog to select a .mdx dictionary file.
 
@@ -402,6 +422,23 @@ def main():
 
     from frontend_assets import frontend_log
     backend = start_backend()
+    from routers.account import automatic_tick
+    backup_stop = threading.Event()
+
+    def backup_worker():
+        delay = 30
+        while True:
+            finishing = backup_stop.wait(delay)
+            try:
+                automatic_tick()
+            except Exception as exc:
+                logger.warning('Automatic progress backup deferred (%s)', type(exc).__name__)
+            if finishing:
+                return
+            delay = 300
+
+    worker = threading.Thread(target=backup_worker, daemon=True, name='WordMaster-CloudBackup')
+    worker.start()
     url = f'http://127.0.0.1:{backend.port}/?wm-build={backend.build_id}&wm-instance={backend.instance_id}'
     try:
         icon_path = create_icon()
@@ -409,7 +446,7 @@ def main():
         window = webview.create_window(
             title='WordMaster', url=url, width=1200, height=800,
             min_size=(800, 600), resizable=True, fullscreen=False,
-            easy_drag=True, background_color='#0a0a0a', text_select=False,
+            easy_drag=True, background_color=startup_background(), text_select=False,
             js_api=Api(backend.port),
         )
         window.events.shown += lambda *_args: set_windows_window_icon(icon_path)
@@ -421,6 +458,8 @@ def main():
         webview.start(**options)
     finally:
         backend.stop()
+        backup_stop.set()
+        worker.join(timeout=2)
         logger.info('WordMaster closed.')
 
 

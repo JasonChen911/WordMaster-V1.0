@@ -13,6 +13,7 @@ export default function SegmentControl({
   onChange,
   size = 'md',
   variant = 'default',
+  fit = false,
 }) {
   const containerRef = useRef(null)
   const [pos, setPos] = useState({ left: 0, width: 0, ready: false })
@@ -24,11 +25,20 @@ export default function SegmentControl({
     const btns = el.querySelectorAll('[data-so]')
     const idx = options.indexOf(value)
     if (idx < 0 || idx >= btns.length) return
-    const c = el.getBoundingClientRect()
-    const b = btns[idx].getBoundingClientRect()
-    const pad = parseFloat(getComputedStyle(el).paddingLeft) || 2
-    setPos({ left: b.left - c.left - pad, width: b.width, ready: true })
-  }, [value, options])
+    const measure = () => {
+      const c = el.getBoundingClientRect()
+      const b = btns[idx].getBoundingClientRect()
+      const offset = fit ? el.clientLeft : parseFloat(getComputedStyle(el).paddingLeft) || 2
+      const left = b.left - c.left - offset
+      setPos(prev => prev.ready && prev.left === left && prev.width === b.width ? prev : { left, width: b.width, ready: true })
+    }
+    measure()
+    if (!fit || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    observer.observe(btns[idx])
+    return () => observer.disconnect()
+  }, [value, options, fit])
 
   const sz = { sm: { py: '0.3rem', px: '0.55rem', fs: '0.625rem' },
                md: { py: '0.4rem', px: '0',     fs: '0.6875rem' },
@@ -38,7 +48,7 @@ export default function SegmentControl({
 
   return (
     <div ref={containerRef} style={{
-      position: 'relative', display: 'inline-flex', alignItems: 'center',
+      position: 'relative', display: fit ? 'flex' : 'inline-flex', alignItems: fit ? 'stretch' : 'center',
       padding: '2.5px',
       borderRadius: 'var(--radius-sm)',
       backgroundColor: isGlass ? 'rgba(255,255,255,0.06)' : 'var(--surface)',
@@ -72,15 +82,17 @@ export default function SegmentControl({
             onClick={() => onChange(opt)}
             style={{
               position: 'relative', zIndex: 1,
-              flex: options.length <= 6 ? 1 : undefined,
+              flex: fit || options.length <= 6 ? 1 : undefined,
+              minWidth: fit ? 0 : undefined,
               paddingTop: sz.py, paddingBottom: sz.py,
-              paddingLeft: sz.px, paddingRight: sz.px,
+              paddingLeft: fit ? '0.15rem' : sz.px, paddingRight: fit ? '0.15rem' : sz.px,
               border: 'none', borderRadius: 'calc(var(--radius-sm) - 2px)',
               backgroundColor: 'transparent',
               color: active ? '#fff' : 'var(--text-secondary)',
               fontSize: sz.fs, fontWeight: active ? 600 : 500,
               fontFamily: 'inherit', cursor: 'pointer',
-              whiteSpace: 'nowrap',
+              whiteSpace: fit ? 'normal' : 'nowrap',
+              overflowWrap: fit ? 'anywhere' : undefined,
               transition: 'color 0.2s ease, transform 0.12s ease, filter 0.15s ease',
             }}
             onMouseEnter={e => {

@@ -16,6 +16,7 @@
     var root = document.getElementById('root')
     if (!root || root.hasChildNodes()) return
     document.getElementById('splash')?.remove()
+    root.inert = false
     root.innerHTML = '<div style="padding:48px;text-align:center"><h2>页面出现了问题</h2><p>' +
       (recovering ? '界面资源更新后加载失败，WordMaster 正在尝试自动恢复。' : '界面资源自动恢复失败，请刷新页面或回首页。') +
       '</p>' + (recovering ? '' : '<button onclick="location.reload()">刷新页面</button> <a href="/">回首页</a>') + '</div>'

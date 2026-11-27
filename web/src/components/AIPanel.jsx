@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { Sparkles, X, ChevronDown, ChevronRight, ExternalLink, Loader2 } from 'lucide-react'
+import { Sparkles, X, ExternalLink, Loader2 } from 'lucide-react'
 import { api } from '../api'
+import Drawer from './Drawer'
 
 export default function AIPanel({ word, onClose }) {
   const [data, setData] = useState(null)
@@ -131,7 +132,7 @@ export default function AIPanel({ word, onClose }) {
                       className="p-2.5 rounded-lg"
                       style={{ backgroundColor: 'var(--surface-tertiary)' }}
                     >
-                      <p className="text-xs italic leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                      <p lang="en" className="text-xs italic leading-relaxed" style={{ color: 'var(--text-primary)' }}>
                         {ex.en}
                       </p>
                       <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>
@@ -157,17 +158,5 @@ export default function AIPanel({ word, onClose }) {
 }
 
 function CollapsibleSection({ title, expanded, onToggle, children }) {
-  return (
-    <div>
-      <button
-        onClick={onToggle}
-        className="flex items-center gap-1.5 w-full text-left py-1 group"
-        style={{ color: 'var(--text-secondary)' }}
-      >
-        {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        <span className="text-xs font-semibold uppercase tracking-wider">{title}</span>
-      </button>
-      {expanded && <div className="mt-2 ml-5 pl-3 border-l-2" style={{ borderColor: 'var(--border)' }}>{children}</div>}
-    </div>
-  )
+  return <Drawer title={title} open={Boolean(expanded)} onToggle={onToggle}>{children}</Drawer>
 }

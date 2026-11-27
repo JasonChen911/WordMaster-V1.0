@@ -68,7 +68,7 @@ export default function Favorites() {
                 onClick={() => setAiWord(aiWord?.id === word.id ? null : word)}
               >
                 <div className="flex items-center gap-2 mb-0.5">
-                  <h3 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  <h3 lang="en" className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
                     {word.english}
                   </h3>
                   {word.is_mastered && <CheckCircle2 size={15} style={{ color: 'var(--success)' }} />}
@@ -90,7 +90,7 @@ export default function Favorites() {
                 </div>
                 <p className="text-xs mb-0.5" style={{ color: 'var(--text-tertiary)' }}>{word.phonetic}</p>
                 <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{word.chinese}</p>
-                <p className="text-xs mt-1 italic line-clamp-1" style={{ color: 'var(--text-tertiary)' }}>
+                <p lang="en" className="text-xs mt-1 italic line-clamp-1" style={{ color: 'var(--text-tertiary)' }}>
                   {word.example_en}
                 </p>
 

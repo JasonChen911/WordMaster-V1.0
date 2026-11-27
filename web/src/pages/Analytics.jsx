@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react'
 import {
   TrendingUp, Target, Flame, BookOpen, AlertTriangle,
-  RefreshCw, Sparkles, Brain, Clock, Trophy, Zap, ListOrdered, Dumbbell,
+  RefreshCw, Brain, Clock, Trophy, Zap, ListOrdered, Dumbbell,
 } from 'lucide-react'
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar, Cell, AreaChart, Area,
 } from 'recharts'
 import { api } from '../api'
 import Modal from '../components/Modal'
+import './WorkspacePages.css'
 
 export default function Analytics() {
   const [stats, setStats] = useState(null)
@@ -108,16 +109,16 @@ export default function Analytics() {
     : []
 
   return (
-    <div className="page animate-fade-in">
+    <div className="page workspace-page analysis-page">
       <h1 className="text-2xl font-bold tracking-tight mb-1" style={{ color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>
         学习分析
       </h1>
-      <p className="text-sm mb-8" style={{ color: 'var(--text-tertiary)' }}>
+      <p className="text-sm mb-5" style={{ color: 'var(--text-secondary)' }}>
         真实学习数据 · AI 洞察 · 针对性练习
       </p>
 
       {/* ═══ 7-day real stats ═══ */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-8">
+      <div className="analysis-summary">
         <StatCard icon={BookOpen} label="7天学习" value={d7.words_studied ?? 0} color="var(--accent)" />
         <StatCard icon={RefreshCw} label="7天复习" value={d7.reviews ?? 0} color="var(--text-tertiary)" />
         <StatCard icon={TrendingUp} label="平均正确率" value={`${Math.round((d7.avg_accuracy ?? 0) * 100)}%`} color="var(--success)" />
@@ -125,40 +126,63 @@ export default function Analytics() {
         <StatCard icon={Clock} label="学习时长" value={`${d7.minutes ?? 0}分`} color="var(--warning)" />
       </div>
 
+      <div className="analysis-overview">
       {/* ═══ Weekly trend ═══ */}
-      <div className="card mb-6">
-        <h3 className="text-sm font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>📈 近7天学习趋势</h3>
+      <div className="analysis-panel">
+        <h3 className="text-sm font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>近 7 天学习趋势</h3>
         {weekly.some(d => d.words_studied > 0) ? (
           <ResponsiveContainer width="100%" height={200}>
             <AreaChart data={weekly} margin={{ top: 5, right: 5, bottom: 5, left: -20 }}>
-              <defs>
-                <linearGradient id="colorStudied" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-tertiary)' }} tickFormatter={(d) => d.slice(5)} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: 'var(--text-tertiary)' }} axisLine={false} tickLine={false} allowDecimals={false} />
+              <CartesianGrid vertical={false} stroke="var(--border)" />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} tickFormatter={(d) => d.slice(5)} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} allowDecimals={false} />
               <Tooltip contentStyle={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', fontSize: '12px', color: 'var(--text-primary)' }} />
-              <Area type="monotone" dataKey="words_studied" stroke="var(--accent)" strokeWidth={2} fill="url(#colorStudied)" name="学习单词" />
+              <Area type="monotone" dataKey="words_studied" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.09} name="学习单词" />
             </AreaChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-sm text-center py-8" style={{ color: 'var(--text-tertiary)' }}>还没有学习数据</p>
+          <p className="text-sm text-center py-8" style={{ color: 'var(--text-secondary)' }}>还没有学习数据</p>
         )}
+      </div>
+      {/* ═══ FSRS 高风险词汇 ═══ */}
+      <div className="analysis-panel">
+        <div className="flex items-center gap-2 mb-4">
+          <AlertTriangle size={15} style={{ color: 'var(--warning)' }} />
+          <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+            FSRS 高风险词汇（{insights?.high_risk_words?.length ?? 0}）
+          </h3>
+        </div>
+        {(insights?.high_risk_words?.length ?? 0) === 0 ? (
+          <p className="text-sm text-center py-4" style={{ color: 'var(--text-tertiary)' }}>暂无高风险词汇，继续保持！</p>
+        ) : (
+          <div className="analysis-risk-list">
+            {insights.high_risk_words.map((w) => (
+              <div key={w.id} className="analysis-risk-row">
+                <div className="analysis-risk-word">
+                  <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{w.english}</span>
+                  <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>{w.chinese}</span>
+                </div>
+                <div className="analysis-risk-meta">
+                  <span className="text-xs" style={{ color: 'var(--warning)' }}>保持率 {Math.round((w.retrievability || 0) * 100)}%</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: 'var(--danger-subtle)', color: 'var(--danger)' }}>忘 {w.lapses} 次</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       </div>
 
       {/* ═══ AI 学习洞察 ═══ */}
-      <div className="card mb-6" style={{ borderColor: 'var(--accent)', borderWidth: '1.5px' }}>
-        <div className="flex items-center justify-between mb-3">
+      <div className={aiInsights ? 'analysis-panel mb-4' : 'analysis-insight-compact'}>
+        <div className="analysis-insight-heading">
           <div className="flex items-center gap-2">
             <Brain size={15} style={{ color: 'var(--accent)' }} />
             <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>AI 学习洞察</h3>
           </div>
           {!aiInsights && (
             <button onClick={handleAIInsights} disabled={aiLoading} className="btn-ghost text-xs gap-1 py-1.5 px-3">
-              <Sparkles size={13} />
+
               {aiLoading ? '分析中…' : '生成洞察'}
             </button>
           )}
@@ -181,36 +205,8 @@ export default function Analytics() {
           <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>{aiInsights.insight || '暂无洞察。'}</p>
         ) : (
           <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>
-            点击「生成洞察」，AI 将基于你的真实学习数据（而非凭空统计）给出分析。
+            根据学习记录给出建议。
           </p>
-        )}
-      </div>
-
-      {/* ═══ FSRS 高风险词汇 ═══ */}
-      <div className="card mb-6">
-        <div className="flex items-center gap-2 mb-4">
-          <AlertTriangle size={15} style={{ color: 'var(--warning)' }} />
-          <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-            FSRS 高风险词汇（{insights?.high_risk_words?.length ?? 0}）
-          </h3>
-        </div>
-        {(insights?.high_risk_words?.length ?? 0) === 0 ? (
-          <p className="text-sm text-center py-4" style={{ color: 'var(--text-tertiary)' }}>暂无高风险词汇，继续保持！</p>
-        ) : (
-          <div className="space-y-1.5 max-h-56 overflow-y-auto">
-            {insights.high_risk_words.map((w) => (
-              <div key={w.id} className="flex items-center justify-between py-2 px-3 rounded-lg" style={{ backgroundColor: 'var(--surface-tertiary)' }}>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{w.english}</span>
-                  <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>{w.chinese}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs" style={{ color: 'var(--warning)' }}>保持率 {Math.round((w.retrievability || 0) * 100)}%</span>
-                  <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: 'var(--danger-subtle)', color: 'var(--danger)' }}>忘 {w.lapses} 次</span>
-                </div>
-              </div>
-            ))}
-          </div>
         )}
       </div>
 
@@ -380,10 +376,9 @@ export default function Analytics() {
 
 function StatCard({ icon: Icon, label, value, color }) {
   return (
-    <div className="stat-card">
-      <Icon size={15} style={{ color }} />
-      <div className="stat-value">{value}</div>
-      <div className="stat-label">{label}</div>
+    <div className="analysis-metric">
+      <span><Icon size={14} style={{ color }} aria-hidden="true" />{label}</span>
+      <strong className="tabular-nums">{value}</strong>
     </div>
   )
 }

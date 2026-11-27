@@ -2,16 +2,18 @@
 
 import logging
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Request
+from sqlalchemy import text as sa_text
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Word, StudyRecord, DailyStats, WordMemoryState
+from models import Word, StudyRecord, DailyStats, WordMemoryState, LearningEvent
 from schemas import StudyRequest, WordOut
 from core import (
     _get_active_book_id, _book_id_int, _book_id_str, _get_book_scoped_word_ids,
-    _generate_study_queue_sql,
+    _generate_study_queue_sql, get_skip_cross_book, set_skip_cross_book,
 )
 from srs import (
     review_card as fsrs_review,
@@ -47,6 +49,7 @@ def get_today_words(
 def get_study_queue(
     book_id: str = Query(None, description="Book ID; uses active book if omitted"),
     count: int = Query(20, ge=1, le=50),
+    mode: Literal["mixed", "new", "next-day"] = "mixed",
     db: Session = Depends(get_db),
 ):
     """Get a study queue from SQLite with Ebbinghaus priority.
@@ -61,7 +64,7 @@ def get_study_queue(
         bid = _get_active_book_id(db)
     if not bid:
         return []
-    return _generate_study_queue_sql(db, bid, count)
+    return _generate_study_queue_sql(db, bid, count, mode=mode)
 
 
 @router.get("/api/words/all", response_model=list[WordOut])
@@ -78,6 +81,16 @@ def get_study_summary(db: Session = Depends(get_db)):
 @router.get("/api/settings/daily-goal")
 def get_daily_goal_route(db: Session = Depends(get_db)):
     return {"daily_goal": get_daily_goal(db)}
+
+
+@router.get("/api/settings/skip-cross-book")
+def get_skip_cross_book_route(db: Session = Depends(get_db)):
+    return {"enabled": get_skip_cross_book(db)}
+
+
+@router.post("/api/settings/skip-cross-book")
+def set_skip_cross_book_route(enabled: bool = Query(...), db: Session = Depends(get_db)):
+    return {"enabled": set_skip_cross_book(db, enabled)}
 
 
 @router.post("/api/settings/daily-goal")
@@ -172,13 +185,35 @@ async def record_event(request: Request, db: Session = Depends(get_db)):
 @router.post("/api/study")
 def record_study(req: StudyRequest, db: Session = Depends(get_db)):
     """Record a study result in SQLite."""
+    if req.spelling_lapse and req.result != "unknown":
+        raise HTTPException(status_code=422, detail="Invalid spelling lapse")
+    if req.spelling_lapse or req.idempotent:
+        if not req.session_id:
+            raise HTTPException(status_code=422, detail="A session ID is required")
+        db.execute(sa_text("BEGIN IMMEDIATE"))
     bid = _get_active_book_id(db)
 
     # Look up word by english text (frontend sends word_id as english string)
     word = db.query(Word).filter(Word.english == str(req.word_id).lower().strip()).first()
     if not word:
+        if req.spelling_lapse or req.idempotent:
+            raise HTTPException(status_code=404, detail="Word not found")
         logger.warning(f"Study: word '{req.word_id}' not found in DB")
         return {"message": "Word not found", "word": {"id": req.word_id, "english": req.word_id}}
+
+    if req.spelling_lapse or req.idempotent:
+        attempt = db.query(LearningEvent).filter_by(
+            word_id=word.id, book_id=bid, session_id=req.session_id, source_type="study", activity_type="review",
+        ).order_by(LearningEvent.id.desc()).first()
+        if not req.spelling_lapse and attempt:
+            result = next((key for key, rating in RESULT_TO_RATING.items() if rating == attempt.rating), req.result)
+            return {"message": "Study recorded", "recorded_result": result}
+    if req.spelling_lapse:
+        if not attempt:
+            raise HTTPException(status_code=409, detail="The word was not studied in this round")
+        previous = db.query(LearningEvent.id).filter_by(word_id=word.id, session_id=req.session_id, source_type="spelling_lapse").first()
+        if previous or attempt.rating == "again":
+            return {"message": "Already scheduled", "next_review": word.next_review}
 
     now = datetime.now()
 
@@ -229,6 +264,7 @@ def record_study(req: StudyRequest, db: Session = Depends(get_db)):
         word.is_mastered = True
     else:
         word.study_status = "learning"
+        word.is_mastered = False
     word.proficiency = proficiency_from_state(fsrs_state, mastered=mastered)
 
     # ── Record study event (legacy, kept for compatibility) ──
@@ -247,14 +283,14 @@ def record_study(req: StudyRequest, db: Session = Depends(get_db)):
         word_id=word.id,
         book_id=bid,
         session_id=req.session_id or "",
-        activity_type="review",
+        activity_type="spelling" if req.spelling_lapse else "review",
         result=RATING_TO_RESULT.get(rating, ""),
         rating=rating,
         response_time_ms=req.response_time_ms or (req.seconds_spent or 0) * 1000,
         user_answer=req.result,
         correct_answer="",
-        error_type="none" if rating in ("good", "easy") else "meaning",
-        source_type="study",
+        error_type="spelling" if req.spelling_lapse else "none" if rating in ("good", "easy") else "meaning",
+        source_type="spelling_lapse" if req.spelling_lapse else "study",
         source_id=bid,
         fsrs_before=current_state,
         fsrs_after=fsrs_state,
@@ -274,6 +310,10 @@ def record_study(req: StudyRequest, db: Session = Depends(get_db)):
         )
 
     # ── Update daily stats ──
+    if req.spelling_lapse:
+        db.commit()
+        return {"message": "Review scheduled", "next_review": word.next_review}
+
     today_str = now.date().isoformat()
     daily = db.query(DailyStats).filter(DailyStats.date == today_str).first()
     if not daily:
@@ -299,6 +339,7 @@ def record_study(req: StudyRequest, db: Session = Depends(get_db)):
     explanation = explain_state(word.id, fsrs_state, now=now)
     return {
         "message": "Study recorded",
+        "recorded_result": req.result,
         "word": {
             "id": word.id,
             "english": word.english,

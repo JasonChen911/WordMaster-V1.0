@@ -27,7 +27,7 @@ from local_access import LocalAccessMiddleware
 from database import DATA_DIR
 from logging_config import setup_logging, startup_log
 from db_init import init_db
-from routers import words, stats, ai, books, dictionary, search, audio, games, media, material, insights, reading, teacher, mistakes
+from routers import words, stats, ai, books, dictionary, search, audio, games, media, material, insights, reading, mistakes, account
 
 # ─── Load environment ───────────────────────────────────────────
 load_dotenv()
@@ -91,8 +91,8 @@ app.include_router(media.router)
 app.include_router(material.router)
 app.include_router(insights.router)
 app.include_router(reading.router)
-app.include_router(teacher.router)
 app.include_router(mistakes.router)
+app.include_router(account.router)
 
 
 # ─── Frontend diagnostics (allowlisted, no business content) ──────

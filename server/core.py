@@ -11,12 +11,12 @@ Routers import from here instead of from ``app``, which keeps the route modules
 free of circular imports.
 """
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 
 from sqlalchemy.orm import Session
-from sqlalchemy import func as sa_func, text as sa_text
+from sqlalchemy import case, func as sa_func, select, text as sa_text
 
-from models import Word, Book, BookWord, DailyStats, SourceWord, SourceDocument
+from models import Word, Book, BookWord, DailyStats, SourceWord, SourceDocument, StudyRecord
 
 
 # ─── Ebbinghaus intervals (in hours) ────────────────────────────
@@ -136,7 +136,65 @@ def _word_to_dict(word: Word) -> dict:
     }
 
 
-def _generate_study_queue_sql(db: Session, book_id_int: int, count: int = 20) -> list[dict]:
+def get_skip_cross_book(db: Session) -> bool:
+    return _get_setting(db, "skip_cross_book") == "1"
+
+
+def set_skip_cross_book(db: Session, enabled: bool) -> bool:
+    _set_setting(db, "skip_cross_book", "1" if enabled else "0")
+    db.commit()
+    return enabled
+
+
+def _study_candidates(db: Session, book_id: int, skip_cross_book: bool):
+    candidates = db.query(Word).join(BookWord, BookWord.word_id == Word.id).filter(BookWord.book_id == book_id)
+    if not skip_cross_book:
+        return candidates
+    latest_record = (
+        select(StudyRecord.id).where(StudyRecord.word_id == Word.id)
+        .order_by(StudyRecord.studied_at.desc(), StudyRecord.id.desc())
+        .limit(1).correlate(Word).scalar_subquery()
+    )
+    known_elsewhere = select(StudyRecord.id).where(
+        StudyRecord.id == latest_record, StudyRecord.book_id > 0, StudyRecord.book_id != book_id,
+        StudyRecord.result.in_(("know", "too_easy")),
+    ).exists()
+    return candidates.filter(~known_elsewhere)
+
+
+def count_study_candidates(db: Session, book_id: int) -> tuple[int, int]:
+    candidates = _study_candidates(db, book_id, True)
+    review = candidates.filter(Word.study_status == "learning", Word.next_review <= datetime.now()).count()
+    new = candidates.filter(Word.study_status == "new", Word.review_count == 0).count()
+    return review, new
+
+
+def _next_day_candidates(db: Session, book_id: int, now: datetime):
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    yesterday_utc, today_utc = (
+        boundary.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        for boundary in (today - timedelta(days=1), today)
+    )
+    history = db.query(
+        StudyRecord.word_id,
+        sa_func.min(StudyRecord.studied_at).label("first_seen"),
+        sa_func.max(StudyRecord.studied_at).label("last_seen"),
+        sa_func.max(case((StudyRecord.result == "unknown", 1), else_=0)).label("forgot"),
+    ).group_by(StudyRecord.word_id).subquery()
+    candidates = _study_candidates(db, book_id, get_skip_cross_book(db)).join(history, history.c.word_id == Word.id)
+    return candidates.filter(
+        history.c.first_seen >= yesterday_utc, history.c.last_seen < today_utc,
+        Word.study_status == "learning", Word.review_count > 0, Word.next_review <= now,
+    ), history.c.forgot
+
+
+def count_next_day_recall(db: Session, book_id: int, now: datetime | None = None) -> int:
+    candidates, _ = _next_day_candidates(db, book_id, now or datetime.now())
+    return candidates.count()
+
+
+def _generate_study_queue_sql(db: Session, book_id_int: int, count: int = 20, *,
+                              mode: str = "mixed", now: datetime | None = None) -> list[dict]:
     """Generate a study queue from SQLite with Ebbinghaus priority.
 
     Priority:
@@ -150,19 +208,23 @@ def _generate_study_queue_sql(db: Session, book_id_int: int, count: int = 20) ->
     if not db.query(BookWord.id).filter(BookWord.book_id == book_id_int).first():
         return []
 
-    now = datetime.now()
+    now = now or datetime.now()
+    if mode == "next-day":
+        candidates, forgot = _next_day_candidates(db, book_id_int, now)
+        rows = candidates.order_by(forgot.desc(), Word.next_review, Word.id).limit(count).all()
+        result = [_word_to_dict(word) for word in rows]
+        _attach_sources(db, result)
+        return result
     # Seed by date + book_id → same order all day, different each day
     rng = _random.Random(date.today().toordinal() * 1000 + book_id_int)
 
     queue: list[Word] = []
     used_ids: set[int] = set()
+    candidates = _study_candidates(db, book_id_int, get_skip_cross_book(db))
 
     # Priority 1: Review-due (learning + next_review expired) — NEVER shuffled
-    review = (
-        db.query(Word)
-        .join(BookWord, BookWord.word_id == Word.id)
-        .filter(BookWord.book_id == book_id_int,
-                Word.study_status == "learning", Word.next_review <= now)
+    review = [] if mode == "new" else (
+        candidates.filter(Word.study_status == "learning", Word.next_review <= now)
         .order_by(Word.next_review.asc())
         .limit(count)
         .all()
@@ -176,9 +238,8 @@ def _generate_study_queue_sql(db: Session, book_id_int: int, count: int = 20) ->
     def _pick_ids(filter_args):
         ids = [
             row[0]
-            for row in db.query(Word.id)
-            .join(BookWord, BookWord.word_id == Word.id)
-            .filter(BookWord.book_id == book_id_int, *filter_args)
+            for row in candidates.with_entities(Word.id)
+            .filter(*filter_args)
             .order_by(Word.id.asc())
             .all()
         ]

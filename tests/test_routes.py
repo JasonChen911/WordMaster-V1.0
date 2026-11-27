@@ -44,7 +44,7 @@ ROUTER_MODULES = [
     "routers.words", "routers.stats", "routers.ai", "routers.books",
     "routers.dictionary", "routers.search", "routers.audio",
     "routers.games", "routers.media", "routers.material", "routers.insights",
-    "routers.reading", "routers.teacher", "routers.mistakes",
+    "routers.reading", "routers.mistakes",
 ]
 
 EXPECTED_ROUTE_COUNTS = {
@@ -60,7 +60,6 @@ EXPECTED_ROUTE_COUNTS = {
     "material": 2,
     "insights": 5,
     "reading": 2,
-    "teacher": 3,
     "mistakes": 5,
 }
 
@@ -139,9 +138,6 @@ EXPECTED_PATHS = [
     "/api/ai/insights",
     "/api/reading/add-word",
     "/api/words/{word_id}/source",
-    "/api/teacher/overview",
-    "/api/teacher/courses",
-    "/api/teacher/report",
     "/api/mistakes",
     "/api/mistakes/stats",
     "/api/mistakes/{word_id}/review",

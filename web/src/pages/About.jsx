@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, User, Coffee, Mail, X, Sparkles, Brain, Layers, Target, BookMarked, Repeat } from 'lucide-react'
+import { ArrowLeft, Coffee, Mail, X, Brain, Layers, Target, BookMarked, Repeat } from 'lucide-react'
+import creatorAvatar from '../assets/creator-avatar.jpg'
 
 const FEATURES = [
   { icon: BookMarked, title: 'AI 驱动词汇提取', desc: '从任意材料自动提取重点词汇，生成词书' },
@@ -28,10 +29,8 @@ export default function About() {
       {/* Positioning */}
       <div className="rounded-2xl p-6 mb-4 text-center"
         style={{ backgroundColor: 'var(--surface-secondary)', border: '1px solid var(--border)' }}>
-        <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4"
-          style={{ backgroundColor: 'var(--accent-subtle)' }}>
-          <Sparkles size={24} style={{ color: 'var(--accent)' }} />
-        </div>
+        <img src="/logo.png" alt="WordMaster 标志" width={56} height={56}
+          className="w-14 h-14 rounded-2xl object-contain mx-auto mb-4" />
         <h2 className="text-lg font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
           WordMaster AI
         </h2>
@@ -65,10 +64,8 @@ export default function About() {
       {/* Creator card */}
       <div className="rounded-2xl p-6 mb-4 text-center"
         style={{ backgroundColor: 'var(--surface-secondary)', border: '1px solid var(--border)' }}>
-        <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3"
-          style={{ backgroundColor: 'var(--accent-subtle)' }}>
-          <User size={24} style={{ color: 'var(--accent)' }} />
-        </div>
+        <img src={creatorAvatar} alt="JasonChen 的头像" width={56} height={56}
+          className="w-14 h-14 rounded-full object-cover mx-auto mb-3" />
         <div className="space-y-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
           <div className="flex items-center justify-center gap-2">
             <span style={{ color: 'var(--text-tertiary)' }}>制作人：</span>

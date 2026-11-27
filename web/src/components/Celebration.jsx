@@ -1,277 +1,60 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
-import { playWhoosh, playChime, playTick } from '../useSound'
+import { useEffect, useRef } from 'react'
+import { playChime } from '../useSound'
 
-const QUOTES = [
-  'Small steps, big progress.',
-  'Keep going.',
-  'Every word matters.',
-  'One word at a time.',
-  'Consistency is the key.',
-  'You are building something great.',
-  'Today is a good day to learn.',
-  'Progress, not perfection.',
-]
-
-/** Floating particle data */
-function createParticles(count) {
-  return Array.from({ length: count }, (_, i) => ({
-    id: i,
-    x: 50 + (Math.random() - 0.5) * 60,
-    y: 50 + (Math.random() - 0.5) * 60,
-    size: 3 + Math.random() * 5,
-    delay: Math.random() * 1.5,
-    duration: 2 + Math.random() * 3,
-    drift: (Math.random() - 0.5) * 120,
-    color: ['#6366f1', '#818cf8', '#10b981', '#f59e0b', '#f87171'][i % 5],
-  }))
-}
-
-/** Animated number counter */
-function AnimatedNumber({ target, suffix = '', duration = 800 }) {
-  const [value, setValue] = useState(0)
-  const rafRef = useRef(null)
-  const startRef = useRef(null)
-
-  useEffect(() => {
-    startRef.current = performance.now()
-    const step = (now) => {
-      const elapsed = now - startRef.current
-      const progress = Math.min(1, elapsed / duration)
-      // easeOutExpo
-      const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress)
-      setValue(Math.round(eased * target))
-      if (progress < 1) {
-        rafRef.current = requestAnimationFrame(step)
-      }
-    }
-    rafRef.current = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(rafRef.current)
-  }, [target, duration])
-
+export function StudyBadge({ animated = false }) {
   return (
-    <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-      {value}{suffix}
-    </span>
+    <svg className={animated ? 'wm-study-badge wm-study-badge-animated' : 'wm-study-badge'}
+      viewBox="0 0 112 96" width="112" height="96" fill="none" aria-hidden="true">
+      <rect x="7" y="8" width="98" height="80" rx="20" fill="var(--accent-subtle)" />
+      <path d="M23 27h8m-4-4v8m62 22h7m-3.5-3.5v7" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" opacity=".6" />
+      <path d="M56 72c-9-6-18-8-29-7V34c11-1 21 1 29 7 8-6 18-8 29-7v31c-11-1-20 1-29 7Z"
+        fill="var(--surface)" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+      <g className="wm-study-page">
+        <path d="M56 68c9-6 19-8 26-7V30c-9-1-17 1-26 8v30Z" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M64 45c4-2 8-3 12-3m-12 10c4-2 8-3 12-3" stroke="var(--accent)" opacity=".45" strokeWidth="1.5" strokeLinecap="round" />
+      </g>
+      <path d="M56 68c-9-6-19-8-26-7V30c9-1 17 1 26 8v30Z" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M37 43c4 0 8 1 12 3m-12 4c4 0 8 1 12 3" stroke="var(--accent)" opacity=".45" strokeWidth="1.5" strokeLinecap="round" />
+      <g className="wm-study-seal">
+        <circle cx="80" cy="69" r="15" fill="var(--accent)" stroke="var(--surface)" strokeWidth="3" />
+        <path d="m74 69 4 4 7-8" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
   )
 }
 
-export default function Celebration({
-  wordsCount = 0,
-  masteredToday = 0,
-  streakDays = 0,
-  onDismiss,
-}) {
-  const [phase, setPhase] = useState(0)
-  const [exiting, setExiting] = useState(false)
-  const quote = useMemo(() => QUOTES[Math.floor(Math.random() * QUOTES.length)], [])
-  const particles = useMemo(() => createParticles(30), [])
-
+export default function Celebration({ wordsCount = 0, masteredToday = 0, streakDays = 0, onDismiss }) {
+  const dialog = useRef(null)
   useEffect(() => {
-    const t0 = setTimeout(() => { playWhoosh(); setPhase(1) }, 200)
-    const t1 = setTimeout(() => { playChime(); setPhase(2) }, 700)
-    const t2 = setTimeout(() => { setPhase(3) }, 1200)
-    const t3 = setTimeout(() => { setPhase(4) }, 2000)
-    return () => { clearTimeout(t0); clearTimeout(t1); clearTimeout(t2); clearTimeout(t3) }
+    const panel = dialog.current
+    panel.showModal()
+    const sound = setTimeout(playChime, 180)
+    return () => { clearTimeout(sound); panel.close() }
   }, [])
 
-  const handleDismiss = () => {
-    setExiting(true)
-    setTimeout(() => onDismiss?.(), 250)
-  }
-
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center select-none"
-      style={{
-        backgroundColor: `rgba(0,0,0,${phase >= 1 ? 0.55 : 0})`,
-        backdropFilter: `blur(${phase >= 1 ? 12 : 0}px)`,
-        WebkitBackdropFilter: `blur(${phase >= 1 ? 12 : 0}px)`,
-        opacity: exiting ? 0 : undefined,
-        transition: 'opacity 0.25s ease, background-color 0.6s cubic-bezier(0.16, 1, 0.3, 1), backdrop-filter 0.6s ease',
-      }}
-      onClick={phase >= 4 ? handleDismiss : undefined}
-    >
-      {/* Floating particles */}
-      {particles.map((p) => (
-        <div
-          key={p.id}
-          className="absolute rounded-full pointer-events-none"
-          style={{
-            left: `${p.x}%`,
-            top: `${p.y}%`,
-            width: p.size,
-            height: p.size,
-            backgroundColor: p.color,
-            opacity: phase >= 1 ? 0 : 0,
-            animation: phase >= 1
-              ? `celebrationParticle ${p.duration}s ${p.delay}s ease-out forwards`
-              : 'none',
-            '--drift': `${p.drift}px`,
-          }}
-        />
-      ))}
-
-      {/* Center content */}
-      <div
-        className="flex flex-col items-center gap-3"
-        style={{
-          opacity: exiting ? 0 : (phase >= 1 ? 1 : 0),
-          transform: exiting ? 'scale(0.95) translateY(8px)' : (phase >= 1 ? 'scale(1)' : 'scale(0.85)'),
-          transition: exiting
-            ? 'opacity 0.2s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
-            : 'opacity 0.5s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)',
-        }}
-      >
-        {/* Checkmark circle */}
-        <div className="relative flex items-center justify-center" style={{ width: 100, height: 100 }}>
-          {/* Expanding rings */}
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="absolute rounded-full"
-              style={{
-                width: 100,
-                height: 100,
-                border: '1.5px solid var(--success)',
-                opacity: phase >= 2 ? 0 : 0.3,
-                animation: phase >= 1
-                  ? `celebrationRing ${1.2 + i * 0.3}s ease-out forwards`
-                  : 'none',
-                animationDelay: `${i * 0.15}s`,
-              }}
-            />
-          ))}
-
-          {/* Checkmark SVG */}
-          <svg
-            width="50"
-            height="50"
-            viewBox="0 0 50 50"
-            style={{
-              opacity: phase >= 2 ? 1 : 0,
-              transform: phase >= 2 ? 'scale(1)' : 'scale(0)',
-              transition: 'opacity 0.3s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
-            }}
-          >
-            <circle
-              cx="25" cy="25" r="23"
-              fill="none"
-              stroke="var(--success)"
-              strokeWidth="2"
-              strokeDasharray="145"
-              strokeDashoffset={phase >= 2 ? 0 : 145}
-              style={{ transition: 'stroke-dashoffset 0.5s ease 0.1s' }}
-            />
-            <path
-              d="M14 25 L22 33 L36 17"
-              fill="none"
-              stroke="var(--success)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray="40"
-              strokeDashoffset={phase >= 2 ? 0 : 40}
-              style={{ transition: 'stroke-dashoffset 0.4s ease 0.3s' }}
-            />
-          </svg>
-        </div>
-
-        {/* Title */}
-        <h2
-          className="text-2xl font-bold tracking-tight"
-          style={{
-            color: '#fff',
-            opacity: phase >= 2 ? 1 : 0,
-            transform: phase >= 2 ? 'translateY(0)' : 'translateY(8px)',
-            transition: 'all 0.5s ease 0.2s',
-          }}
-        >
-          学习完成
-        </h2>
-
-        {/* Words count */}
-        <div
-          className="text-5xl font-extrabold tracking-tight"
-          style={{
-            color: '#fff',
-            opacity: phase >= 3 ? 1 : 0,
-            transform: phase >= 3 ? 'translateY(0)' : 'translateY(10px)',
-            transition: 'all 0.4s ease',
-          }}
-        >
-          +<AnimatedNumber target={wordsCount} />
-        </div>
-
-        {/* Stats row */}
-        <div
-          className="flex gap-6 mt-2"
-          style={{
-            opacity: phase >= 3 ? 1 : 0,
-            transform: phase >= 3 ? 'translateY(0)' : 'translateY(8px)',
-            transition: 'all 0.5s ease 0.1s',
-          }}
-        >
-          <StatItem label="今日掌握" value={masteredToday} suffix=" 词" />
-          <StatItem label="连续学习" value={streakDays} suffix=" 天" />
-        </div>
-
-        {/* Motivational quote */}
-        <p
-          className="text-sm font-medium mt-4"
-          style={{
-            color: 'rgba(255,255,255,0.5)',
-            opacity: phase >= 4 ? 1 : 0,
-            transform: phase >= 4 ? 'translateY(0)' : 'translateY(6px)',
-            transition: 'all 0.6s ease',
-            fontStyle: 'italic',
-          }}
-        >
-          {quote}
-        </p>
-
-        {/* Continue button */}
-        <button
-          onClick={onDismiss}
-          className="mt-8 px-8 py-2.5 rounded-full text-sm font-semibold transition-all duration-300 hover:scale-105 active:scale-95"
-          style={{
-            backgroundColor: 'rgba(255,255,255,0.15)',
-            color: '#fff',
-            opacity: phase >= 4 ? 1 : 0,
-            transform: phase >= 4 ? 'translateY(0)' : 'translateY(8px)',
-            transition: 'all 0.5s ease 0.2s',
-          }}
-        >
-          继续学习
-        </button>
+    <dialog ref={dialog} className="wm-study-reward" aria-labelledby="wm-reward-title"
+      onCancel={event => { event.preventDefault(); onDismiss() }}
+      onClick={event => { if (event.target === event.currentTarget) onDismiss() }}>
+      <div className="wm-study-reward-content">
+        <StudyBadge animated />
+        <h2 id="wm-reward-title" className="text-2xl font-bold">学习完成</h2>
+        <dl className="wm-study-reward-stats">
+          <Stat label="本轮单词" value={wordsCount} unit="词" />
+          <Stat label="今日掌握" value={masteredToday} unit="词" />
+          <Stat label="连续学习" value={streakDays} unit="天" />
+        </dl>
+        <button autoFocus onClick={onDismiss} className="ios-button ios-button-primary w-full justify-center">继续学习</button>
       </div>
-
-      {/* Inject keyframes once */}
-      <style>{`
-        @keyframes celebrationRing {
-          0% { transform: scale(1); opacity: 0.3; }
-          100% { transform: scale(3.5); opacity: 0; }
-        }
-        @keyframes celebrationParticle {
-          0% { transform: translate(0, 0) scale(1); opacity: 0.8; }
-          100% { transform: translate(var(--drift), calc(var(--drift) * -0.7)) scale(0); opacity: 0; }
-        }
-      `}</style>
-    </div>
+    </dialog>
   )
 }
 
-function StatItem({ label, value, suffix = '' }) {
+function Stat({ label, value, unit }) {
   return (
-    <div className="text-center">
-      <div className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>
-        {label}
-      </div>
-      <div className="text-lg font-bold tracking-tight" style={{ color: '#fff' }}>
-        <AnimatedNumber target={value} duration={600} />
-        <span className="text-sm font-normal" style={{ color: 'rgba(255,255,255,0.5)' }}>
-          {suffix}
-        </span>
-      </div>
+    <div>
+      <dt className="text-xs" style={{ color: 'var(--text-secondary)' }}>{label}</dt>
+      <dd className="text-xl font-bold tabular-nums">{value}<span className="text-xs font-normal"> {unit}</span></dd>
     </div>
   )
 }

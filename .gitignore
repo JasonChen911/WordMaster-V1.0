@@ -9,6 +9,7 @@ node_modules/
 dist/
 dist-*/
 release/
+release-login-preview/
 build/
 *.egg-info/
 *.egg
@@ -23,6 +24,12 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
+*.exe
+*.msi
+*.deb
+admin-console/
 
 # --- Logs ---
 *.log
@@ -47,6 +54,7 @@ Output/
 .env.development
 secrets/
 credentials/
+admin-console/.admin-audit.jsonl
 
 # --- IDE / Editor ---
 .idea/

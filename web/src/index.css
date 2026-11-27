@@ -2,6 +2,107 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --wm-system-font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Noto Sans SC', sans-serif;
+  --wm-app-font: var(--wm-system-font);
+}
+
+[data-font-preset='font-one'] {
+  --wm-app-font: Georgia, 'SimHei', 'Microsoft YaHei', var(--wm-system-font);
+  --wm-brand-font: var(--wm-app-font);
+  --wm-latin-spacing: 0.015em;
+}
+
+[data-font-preset='system'] {
+  --wm-app-font: var(--wm-system-font);
+  --wm-latin-spacing: initial;
+}
+
+[lang='en'] { letter-spacing: var(--wm-latin-spacing, normal); }
+
+.wm-study-reward {
+  width: min(25rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 18px 56px rgb(0 0 0 / 22%);
+}
+
+.wm-study-reward::backdrop { background: rgb(0 0 0 / 48%); }
+.wm-study-reward-content { display: grid; justify-items: center; gap: 1rem; padding: 1.5rem; text-align: center; }
+.wm-study-reward-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; padding: 0.75rem 0; border-block: 1px solid var(--border); }
+.wm-study-reward-stats > div + div { border-inline-start: 1px solid var(--border); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .wm-study-reward[open] { animation: wm-reward-enter 300ms cubic-bezier(0.18, 0.75, 0.25, 1) both; }
+  .wm-study-badge-animated .wm-study-page { transform-origin: 56px 50px; animation: wm-study-page 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .wm-study-badge-animated .wm-study-seal { transform-origin: 80px 69px; animation: wm-study-seal 360ms 190ms cubic-bezier(0.2, 0.8, 0.3, 1.12) both; }
+}
+
+@keyframes wm-reward-enter { from { opacity: 0.45; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes wm-study-page { from { transform: scaleX(0.1); } to { transform: none; } }
+@keyframes wm-study-seal { from { opacity: 0; transform: translateY(-6px) scale(0.72); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-word-tilt { transform: none !important; }
+  .wm-word-glare { display: none; }
+}
+.wm-font-sample { font-family: var(--wm-app-font); }
+
+.wm-drawer {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-secondary);
+}
+
+.wm-drawer-plain { border: 0; border-radius: 0; background: transparent; }
+
+.wm-drawer-trigger, .wm-drawer-option {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: inherit;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  text-align: left;
+  transition: background-color 150ms ease;
+}
+
+.wm-drawer-trigger:not(:disabled):hover, .wm-drawer-option:hover { background: var(--surface-tertiary); }
+.wm-drawer-trigger:focus-visible, .wm-drawer-option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wm-drawer-trigger:disabled { cursor: wait; opacity: 0.65; }
+.wm-drawer-trigger[aria-expanded='true'] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.wm-drawer-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wm-drawer-summary { max-width: 55%; color: var(--text-secondary); font-size: 0.75rem; text-align: right; overflow-wrap: anywhere; }
+.wm-drawer svg { flex-shrink: 0; }
+.wm-drawer-chevron { color: var(--text-secondary); transition: transform 180ms ease; }
+.wm-drawer-trigger[aria-expanded='true'] .wm-drawer-chevron { transform: rotate(180deg); }
+.wm-drawer-panel:not([hidden]) { border-top: 1px solid var(--border); padding: 0.5rem; animation: wm-drawer-in 180ms ease-out; }
+.wm-drawer-option { border-radius: var(--radius-sm); }
+.wm-drawer-option-label { display: block; font-weight: 600; }
+.wm-drawer-option:is([aria-pressed='true'], [aria-current='true']) { background: var(--accent-subtle); }
+.wm-drawer-option svg { color: var(--accent); }
+.wm-font-sample { display: block; margin-top: 0.2rem; color: var(--text-secondary); font-size: 1rem; }
+
+@keyframes wm-drawer-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-drawer-trigger, .wm-drawer-option, .wm-drawer-chevron { transition: none; }
+  .wm-drawer-panel:not([hidden]) { animation: none; }
+}
+
 /* ═══════════════════════════════════════════════════════════════
    WordMaster v3 — iOS / Apple Design Language + Glassmorphism
    ═══════════════════════════════════════════════════════════════ */
@@ -72,7 +173,7 @@
   body {
     background-color: var(--surface);
     color: var(--text-primary);
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Noto Sans SC', sans-serif;
+    font-family: var(--wm-app-font);
     transition: background-color 0.4s ease, color 0.4s ease;
     line-height: 1.5;
     overflow-x: hidden;

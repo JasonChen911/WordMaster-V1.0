@@ -168,7 +168,7 @@ export default function MistakeBook() {
               }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{g.english}</span>
+                  <span lang="en" className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{g.english}</span>
                   {g.phonetic && <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>{g.phonetic}</span>}
                 </div>
                 <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{g.chinese}</p>
@@ -212,7 +212,7 @@ export default function MistakeBook() {
             {selected.phonetic && <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>{selected.phonetic}</p>}
             <p className="text-sm" style={{ color: 'var(--text-primary)' }}>{selected.chinese}</p>
 
-            {selected.example_en && <div className="text-xs"><p>{selected.example_en}</p><p style={{ color: 'var(--text-secondary)' }}>{selected.example_cn}</p></div>}
+            {selected.example_en && <div className="text-xs"><p lang="en">{selected.example_en}</p><p style={{ color: 'var(--text-secondary)' }}>{selected.example_cn}</p></div>}
             <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>学习状态：{{ new: '未学习', learning: '学习中', mastered: '已掌握' }[selected.study_status] || selected.study_status}</p>
             <div className="flex flex-wrap gap-1.5">
               {selected.daily > 0 && (

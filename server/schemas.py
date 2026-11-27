@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Literal, Optional
 from datetime import datetime
 
 
@@ -27,10 +27,12 @@ class WordOut(BaseModel):
 
 class StudyRequest(BaseModel):
     word_id: str  # English word text (string-based ID in JSON system)
-    result: str  # "too_easy", "know", "fuzzy", "unknown"
+    result: Literal["too_easy", "know", "fuzzy", "unknown"]
     seconds_spent: int = 0  # Time spent on this word in seconds (legacy)
     response_time_ms: int = 0  # Response time in milliseconds (Learning Event)
     session_id: str = ""  # Optional study session identifier
+    spelling_lapse: bool = False
+    idempotent: bool = False
 
 
 class StudyResponse(BaseModel):

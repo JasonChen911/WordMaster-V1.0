@@ -15,14 +15,11 @@ from database import engine, SessionLocal, Base, DATABASE_PATH
 from models import (
     Word, StudyRecord, DailyStats, DictionaryEntry, Book, BookWord,
     WordAIExplanation, WordMemoryState, AIContentCache, ConfusionSet,
-    SourceDocument, SourceWord, Course, Student, StudentWordStat,
+    SourceDocument, SourceWord,
     LearningEvent, MistakeRecord,
 )
 from seed import WORDS, BUILTIN_BOOKS
 from confusion_seed import CONFUSION_SEED
-from teacher_seed import (
-    DEMO_CLASS_NAME, DEMO_COURSE, DEMO_STUDENTS, DEMO_STUDENT_STATS, DEMO_WEAK_WORDS,
-)
 from core import (
     _get_setting, _set_setting, _get_active_book_id, _book_id_str,
     _new_word, _fill_missing_word_fields, _link_book_words,
@@ -144,52 +141,6 @@ def _seed_confusion_sets(db):
         logger.warning("Confusion set seeding skipped: %s", e)
 
 
-def _seed_teacher_demo(db):
-    """Seed the Local Classroom Demo (courses/students/word stats), idempotent.
-
-    All seeded rows are flagged ``is_demo=True`` and are clearly labelled so the
-    UI never presents them as real user data.
-    """
-    try:
-        if not db.query(Course).filter(Course.is_demo == True).first():
-            db.add(Course(
-                name=DEMO_COURSE["name"],
-                description=DEMO_COURSE["description"],
-                is_demo=True,
-            ))
-            db.commit()
-            logger.info("Seeded demo course")
-
-        if not db.query(Student).filter(Student.is_demo == True).first():
-            students = []
-            for i, name in enumerate(DEMO_STUDENTS):
-                studied, mastered, reviews, correct, lapses = DEMO_STUDENT_STATS[i]
-                s = Student(
-                    name=name, class_name=DEMO_CLASS_NAME, is_demo=True,
-                    words_studied=studied, words_mastered=mastered,
-                    total_reviews=reviews, correct_count=correct, lapses=lapses,
-                )
-                db.add(s)
-                db.flush()
-                students.append((s.id, name))
-            db.commit()
-
-            # Simulated weak-word stats for each demo student.
-            for idx, (student_id, _name) in enumerate(students):
-                words = DEMO_WEAK_WORDS[: (idx % 3) + 4]
-                for word, wrong, acc, lapses in words:
-                    db.add(StudentWordStat(
-                        student_id=student_id,
-                        word=word,
-                        wrong_count=wrong + (idx % 2),
-                        accuracy_rate=acc,
-                        lapses=lapses,
-                    ))
-            db.commit()
-            logger.info("Seeded %s demo students with simulated word stats", len(students))
-    except Exception as e:  # noqa: BLE001
-        db.rollback()
-        logger.warning("Teacher demo seeding skipped: %s", e)
 
 
 def _log_startup_debug(db):
@@ -698,42 +649,6 @@ def _migrate_existing(db):
     # Seed the built-in confusion pairs (idempotent).
     _seed_confusion_sets(db)
 
-    # ── v13.0: teacher MVP tables (courses / students / student_word_stats) ──
-    _apply_migration(db, "v13.0_courses",
-        """CREATE TABLE IF NOT EXISTS courses (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            description TEXT DEFAULT '',
-            book_id INTEGER,
-            is_demo INTEGER DEFAULT 0,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )""")
-    _apply_migration(db, "v13.1_students",
-        """CREATE TABLE IF NOT EXISTS students (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            class_name TEXT DEFAULT 'Demo Class',
-            is_demo INTEGER DEFAULT 1,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )""")
-    _apply_migration(db, "v13.2_student_word_stats",
-        """CREATE TABLE IF NOT EXISTS student_word_stats (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            student_id INTEGER NOT NULL,
-            word TEXT NOT NULL,
-            wrong_count INTEGER DEFAULT 0,
-            accuracy_rate FLOAT DEFAULT 0,
-            lapses INTEGER DEFAULT 0,
-            CONSTRAINT uq_student_word UNIQUE (student_id, word)
-        )""")
-    try:
-        db.execute(sa_text("CREATE INDEX IF NOT EXISTS ix_student_word_stats_word ON student_word_stats (word)"))
-        db.commit()
-    except Exception:
-        db.rollback()
-
-    # Seed the clearly-labelled Local Classroom Demo data (idempotent).
-    _seed_teacher_demo(db)
 
     # ── v15.0: mistake_records (错词本 aggregated entries) ──
     _apply_migration(db, "v15.0_mistake_records",
